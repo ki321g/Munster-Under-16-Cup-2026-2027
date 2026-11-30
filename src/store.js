@@ -1,7 +1,7 @@
 'use strict';
 
 // Storage with two interchangeable backends behind one async API:
-//   - Postgres (Supabase) when DATABASE_URL is set: the whole dataset is one JSONB row.
+//   - Supabase (HTTPS API) when SUPABASE_URL is set: the whole dataset is one JSONB row.
 //   - JSON file in DATA_DIR otherwise (handy for local development).
 //
 //   read()      -> fresh copy of the data
@@ -77,89 +77,98 @@ function fileBackend() {
   };
 }
 
-// ---------- Postgres (Supabase) backend ----------
+// ---------- Supabase backend (HTTPS REST API) ----------
+// Plain HTTPS, so it works on IPv4-only and serverless hosts and through firewalls that block the Postgres port.
+// The table must exist first: see db/schema.sql.
 
 const TABLE = 'u16cup_state';
 
-function sslOptions(url) {
-  const host = new URL(url).hostname;
-  if (['localhost', '127.0.0.1', '::1'].includes(host) || process.env.DATABASE_SSL === 'false') return false;
-  // Supply the provider's CA certificate (PEM) in DATABASE_CA_CERT to verify the server certificate.
-  if (process.env.DATABASE_CA_CERT) return { ca: process.env.DATABASE_CA_CERT, rejectUnauthorized: true };
-  return { rejectUnauthorized: false }; // encrypted, but the certificate is not verified
+class StoreError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
 }
 
-function postgresBackend(url) {
-  const { Pool } = require('pg');
-  const pool = new Pool({
-    connectionString: url,
-    ssl: sslOptions(url),
-    max: 3,
-    idleTimeoutMillis: 10000,
-    connectionTimeoutMillis: 10000,
-  });
-  pool.on('error', (err) => console.error('[store] database connection error:', err.message));
+function supabaseBackend(baseUrl, key) {
+  const root = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const endpoint = `${root}/rest/v1/${TABLE}`;
 
-  let ready = null;
-  const init = () => {
-    if (!ready) {
-      ready = (async () => {
-        await pool.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (
-          id integer PRIMARY KEY CHECK (id = 1),
-          data jsonb NOT NULL,
-          updated_at timestamptz NOT NULL DEFAULT now()
-        )`);
-        // Supabase exposes tables in "public" through its REST API. Row level security with no
-        // policies blocks that route; this app connects as the table owner and is unaffected.
-        await pool.query(`ALTER TABLE ${TABLE} ENABLE ROW LEVEL SECURITY`);
-        // First run: seed from a local data.json if there is one, so existing admin edits carry over.
-        const seed = fs.existsSync(file) ? readFile() : emptyData();
-        await pool.query(`INSERT INTO ${TABLE} (id, data) VALUES (1, $1::jsonb) ON CONFLICT (id) DO NOTHING`, [JSON.stringify(seed)]);
-      })().catch((err) => {
-        ready = null; // retry on the next call
-        throw err;
+  async function call(method, query, body, prefer) {
+    const headers = { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (prefer) headers.Prefer = prefer;
+    let res;
+    try {
+      res = await fetch(`${endpoint}${query}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
       });
+    } catch (err) {
+      throw new StoreError(`Could not reach Supabase (${err.cause ? err.cause.code || err.cause.message : err.message}).`, 'UNREACHABLE');
     }
-    return ready;
-  };
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
+    if (res.ok) return json;
+
+    const detail = (json && (json.message || json.error)) || text.slice(0, 200);
+    if (res.status === 404 || (json && ['PGRST205', '42P01'].includes(json.code))) {
+      throw new StoreError(`Table "${TABLE}" not found. Create it by running db/schema.sql in the Supabase SQL editor.`, 'NO_TABLE');
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new StoreError(`Supabase rejected the key (${res.status}): ${detail}. SUPABASE_SECRET_KEY must be the secret (service role) key, not the publishable key.`, 'BAD_KEY');
+    }
+    throw new StoreError(`Supabase error ${res.status}: ${detail}`, 'HTTP_' + res.status);
+  }
+
+  async function fetchRow() {
+    let rows = await call('GET', '?id=eq.1&select=data,version');
+    if (!rows.length) {
+      // First run: seed from a local data.json if there is one, so existing admin edits carry over.
+      const seed = fs.existsSync(file) ? readFile() : emptyData();
+      await call('POST', '', { id: 1, data: seed, version: 0 }, 'resolution=ignore-duplicates,return=minimal');
+      rows = await call('GET', '?id=eq.1&select=data,version');
+      if (!rows.length) {
+        throw new StoreError('Could not read or create the data row. Row level security is probably blocking this key: use the secret key.', 'BAD_KEY');
+      }
+    }
+    return { data: normalise(rows[0].data), version: rows[0].version };
+  }
 
   return {
-    name: `Postgres at ${new URL(url).host}`,
+    name: `Supabase at ${new URL(baseUrl).host}`,
     async read() {
-      await init();
-      const { rows } = await pool.query(`SELECT data FROM ${TABLE} WHERE id = 1`);
-      return normalise(rows[0] && rows[0].data);
+      return (await fetchRow()).data;
     },
+    // Optimistic locking: the save only succeeds if nobody else saved since we read.
+    // On a conflict, re-read and re-apply fn, so concurrent writers never overwrite each other.
     async update(fn) {
-      await init();
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        // Row lock: concurrent updates (admin edit vs. fetch, or two instances) queue instead of overwriting each other.
-        const { rows } = await client.query(`SELECT data FROM ${TABLE} WHERE id = 1 FOR UPDATE`);
-        const data = normalise(rows[0] && rows[0].data);
+      for (let attempt = 1; attempt <= 6; attempt++) {
+        const { data, version } = await fetchRow();
         const result = await fn(data);
-        await client.query(`UPDATE ${TABLE} SET data = $1::jsonb, updated_at = now() WHERE id = 1`, [JSON.stringify(data)]);
-        await client.query('COMMIT');
-        return result;
-      } catch (err) {
-        await client.query('ROLLBACK').catch(() => {});
-        throw err;
-      } finally {
-        client.release();
+        const saved = await call(
+          'PATCH',
+          `?id=eq.1&version=eq.${version}&select=version`,
+          { data, version: version + 1, updated_at: new Date().toISOString() },
+          'return=representation',
+        );
+        if (saved.length === 1) return result;
+        await new Promise((resolve) => setTimeout(resolve, 40 * attempt));
       }
+      throw new StoreError('Could not save: the data kept changing underneath. Try again.', 'CONFLICT');
     },
-    close() {
-      return pool.end();
-    },
+    async close() {},
   };
 }
 
-const backend = config.databaseUrl ? postgresBackend(config.databaseUrl) : fileBackend();
+const backend = config.supabaseUrl ? supabaseBackend(config.supabaseUrl, config.supabaseKey) : fileBackend();
 
 module.exports = {
   name: backend.name,
-  usesDatabase: Boolean(config.databaseUrl),
+  usesDatabase: Boolean(config.supabaseUrl),
   read: () => backend.read(),
   update: (fn) => backend.update(fn),
   close: () => backend.close(),

@@ -13,7 +13,7 @@ Data is scraped (cheerio) from the server-rendered SportLoMo pages:
 - Admin area (`/admin`): edit/add fixtures and scores, hide/restore fixtures, edit standings, "Fetch results now".
 - Edited items are **locked** so the automatic fetch never overwrites them (unlock from the admin page to hand them back to the fetch).
 - Automatic fetch every Sunday 21:00 Europe/Dublin (node-cron), plus a fetch on startup if the last one is more than 8 days old.
-- Storage: Postgres (Supabase) when `DATABASE_URL` is set, otherwise one JSON file (`DATA_DIR/data.json`).
+- Storage: Supabase (over its HTTPS API) when `SUPABASE_URL` is set, otherwise one JSON file (`DATA_DIR/data.json`).
 - Security: bcrypt-hashed admin password, signed HTTP-only session cookie, CSRF token on every form, login rate limiting (10 failed attempts / 15 min / IP), helmet headers with a strict CSP.
 
 ## Requirements
@@ -54,9 +54,8 @@ Exit code is non-zero if either group fails to fetch or parse.
 | `ADMIN_USER` | for admin | - | Admin username |
 | `ADMIN_PASSWORD_HASH` | for admin | - | bcrypt hash from `npm run hash-password` |
 | `SESSION_SECRET` | in production | random per start | Signs the session cookie |
-| `DATABASE_URL` | no | - | Postgres connection string. When set, data lives in the database instead of the JSON file |
-| `DATABASE_PASSWORD` | no | - | Replaces the literal `[YOUR-DATABASE-PASSWORD]` placeholder in `DATABASE_URL` (URL-encoded for you) |
-| `DATABASE_CA_CERT` | no | - | PEM CA certificate; when set the database server certificate is verified |
+| `SUPABASE_URL` | no | - | Supabase project URL, e.g. `https://<project-ref>.supabase.co`. When set, data lives in Supabase instead of the JSON file |
+| `SUPABASE_SECRET_KEY` | with `SUPABASE_URL` | - | Supabase **secret** key (`sb_secret_...`, or the legacy `service_role` key). Server-side only |
 | `DATA_DIR` | no | `./data` | Folder holding `data.json` when no database is configured |
 | `PORT` | no | `3000` | HTTP port |
 | `NODE_ENV` | no | - | `production` enables secure cookies, HSTS, `trust proxy` |
@@ -71,21 +70,21 @@ The bcrypt hash contains `$` characters. If your platform or shell expands `$`, 
 
 Two backends, same behaviour:
 
-- **Postgres / Supabase** (`DATABASE_URL` set). The whole dataset is one JSONB row in table `u16cup_state`, created automatically on first use. Updates run in a transaction with a row lock, so an admin edit and a fetch cannot overwrite each other. Nothing is cached in the app, so it works when the host runs several instances or restarts them often.
-- **JSON file** (no `DATABASE_URL`). Needs a writable, persistent `DATA_DIR`. Good for local development.
+- **Supabase** (`SUPABASE_URL` and `SUPABASE_SECRET_KEY` set). The whole dataset is one JSONB row in table `u16cup_state`. The app talks to Supabase over its HTTPS REST API using built-in `fetch`, so there is no database driver, no connection pool, and it works from IPv4-only networks, serverless hosts and behind firewalls that block the Postgres port. Saves use a version number (optimistic locking): if two writers collide, the second re-reads and re-applies its change instead of overwriting. Nothing is cached in the app, so several instances can share the data.
+- **JSON file** (no `SUPABASE_URL`). Needs a writable, persistent `DATA_DIR`. Good for local development.
 
 Supabase setup:
 
-1. In `.env` (or the host's environment settings) set `DATABASE_URL` and `DATABASE_PASSWORD`. You can keep the `[YOUR-DATABASE-PASSWORD]` placeholder in the URL exactly as Supabase shows it.
-2. Run `npm run db-check`. It connects, creates the table and prints what is stored.
-3. On first connection an existing local `data/data.json` is copied into the database, so earlier admin edits carry over.
+1. Create the table: open the Supabase dashboard, SQL Editor, paste the contents of [db/schema.sql](db/schema.sql) and run it.
+2. Dashboard, Settings, API keys: copy the project URL and the **secret** key.
+3. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env` (or in the host environment settings).
+4. Run `npm run db-check`. It reads, does a write test and prints what is stored.
+5. On first use an existing local `data/data.json` is copied into Supabase, so earlier admin edits carry over.
 
 Notes:
 
-- **Use the pooler connection string unless you have IPv6.** Supabase's direct host (`db.<project-ref>.supabase.co`) only has an IPv6 address. From an IPv4-only network or host it cannot be reached (`ENOTFOUND`). In the Supabase dashboard choose Connect, then the "Session pooler" or "Transaction pooler" string, and use that as `DATABASE_URL`.
-- The table has row level security enabled with no policies, which blocks access through Supabase's public REST API. The app connects as the table owner and is not affected.
-- The connection is always encrypted. The server certificate is only verified if you provide `DATABASE_CA_CERT`.
-- Never commit the database password. `.env` is git-ignored.
+- Use the **secret** key, not the publishable key. The table has row level security enabled with no policies, so the publishable key cannot read or write it. That is deliberate: it keeps the data closed to anyone who only has the public key.
+- The secret key bypasses row level security. Keep it on the server only: never commit it, never send it to the browser. `.env` is git-ignored.
 
 ## Deploy
 
@@ -119,14 +118,14 @@ docker run -d --name u16cup -p 3000:3000 \
 ### What the host must provide
 
 - One always-on Node 20.12+ process or container (not serverless functions: the app needs a long-running process for the weekly cron and a writable disk).
-- A persistent disk/volume for `DATA_DIR`.
+- Storage: either Supabase (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`) or a persistent disk/volume for `DATA_DIR`.
 - HTTPS, with the proxy sending `X-Forwarded-Proto`.
 - Environment variables / secrets.
-- Outbound HTTPS to `munsterrugby.sportlomo.com`.
+- Outbound HTTPS to `munsterrugby.sportlomo.com` (and to your Supabase project if used).
 
 Notes:
 
-- With the JSON file backend run **one instance only**. With the database backend several instances are safe for data, but each always-on instance runs its own cron fetch.
+- With the JSON file backend run **one instance only**. With the Supabase backend several instances are safe for data, but each always-on instance runs its own cron fetch.
 - The Sunday 21:00 fetch only fires if the process is running at that time. Hosts that put idle apps to sleep, or run the app as short-lived serverless functions, will not run it. There the only automatic refresh is the startup check (last fetch older than 8 days), plus the admin "Fetch results now" button.
 - On serverless hosts the login rate limit is counted per instance, so it is weaker than on a single always-on process.
 - Back up `DATA_DIR/data.json` (or the `u16cup_state` table) if admin edits matter to you.
@@ -148,9 +147,10 @@ server.js              Express app, cron schedule, startup fetch
 src/config.js          Environment configuration, group URLs
 src/scraper.js         Fetch + cheerio parsing
 src/fetchJob.js        Merge scraped data into the store (respects locks)
-src/store.js           Storage: Postgres (Supabase) or JSON file
+src/store.js           Storage: Supabase (HTTPS API) or JSON file
 src/security.js        Password check, CSRF, rate limiting
 src/routes/            Public and admin routes
 views/, public/        EJS templates, CSS, small JS
 scripts/               fetch, hash-password and db-check CLIs
+db/schema.sql          Table definition for Supabase
 ```
