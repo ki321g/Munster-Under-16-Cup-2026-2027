@@ -92,7 +92,9 @@ router.get('/', async (req, res) => {
     const data = doc.tournaments[t.key];
     const fixtures = t.groups.flatMap((g) => data.groups[g.key].fixtures.filter((f) => !f.hidden));
     const teams = t.groups.reduce((n, g) => n + data.groups[g.key].standings.length, 0);
-    const next = fixtures.filter((f) => !h.isResult(f)).sort(h.byDateAsc)[0];
+    // Undated (to be confirmed) fixtures sort last, so this is the next dated game if there is one.
+    const toPlay = fixtures.filter((f) => !h.isResult(f)).sort(h.byDateAsc);
+    const next = toPlay[0];
     return {
       key: t.key,
       title: t.title,
@@ -102,6 +104,7 @@ router.get('/', async (req, res) => {
       played: fixtures.filter(h.isResult).length,
       total: fixtures.length,
       nextDate: next ? next.date : '',
+      toPlay: toPlay.length,
     };
   });
   res.render('home', { title: config.site.title, tournamentNav: tournamentNav(doc, ''), cards });

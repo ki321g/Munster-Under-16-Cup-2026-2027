@@ -96,7 +96,6 @@ small { color: var(--muted); font-weight: normal; }
 .tmenu-item { display: block; padding: 10px 12px; border-radius: 8px; font-size: .92rem; font-weight: 600; color: var(--text); text-decoration: none; }
 .tmenu-item:hover { background: var(--surface-2); }
 .tmenu-item.active { color: var(--accent); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
-.tmenu-manage { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; color: var(--muted); }
 
 /* Admin: tournament list and form */
 .t-admin-list { list-style: none; margin: 0; padding: 0; }

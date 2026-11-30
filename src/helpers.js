@@ -8,8 +8,15 @@ function isResult(f) {
   return hasScore(f) || !!f.inResults;
 }
 
+/** Oldest first; fixtures with no date yet (to be confirmed) go last. */
 function byDateAsc(a, b) {
-  return `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`) || a.home.localeCompare(b.home);
+  const key = (f) => `${f.date || '9999-99-99'} ${f.time || ''}`;
+  return key(a).localeCompare(key(b)) || a.home.localeCompare(b.home);
+}
+
+/** Heading for a block of fixtures sharing a date. */
+function dayLabel(iso) {
+  return iso ? formatDate(iso) : 'Date to be confirmed';
 }
 
 function formatDate(iso) {
@@ -35,4 +42,4 @@ function groupByDate(fixtures) {
   return blocks;
 }
 
-module.exports = { hasScore, isResult, byDateAsc, formatDate, formatDateTime, groupByDate };
+module.exports = { hasScore, isResult, byDateAsc, dayLabel, formatDate, formatDateTime, groupByDate };

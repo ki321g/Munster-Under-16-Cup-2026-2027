@@ -20,22 +20,21 @@
         </span>
       </a>
       <% var tnav = locals.tournamentNav || [];
-         var tmanage = locals.tournamentManage || null;
          var tcurrent = tnav.filter(function (n) { return n.active; })[0];
-         if (tnav.length || tmanage) { %>
+         if (tnav.length > 1) { %>
         <details class="tpicker">
           <summary aria-label="Choose tournament"><span class="tpicker-label"><%= tcurrent ? tcurrent.label : 'Tournaments' %></span></summary>
           <nav class="tmenu" aria-label="Tournaments">
             <% tnav.forEach(function (n) { %>
               <a class="tmenu-item<%= n.active ? ' active' : '' %>" href="<%= n.href %>"<% if (n.active) { %> aria-current="page"<% } %>><%= n.title %></a>
             <% }) %>
-            <% if (tmanage) { %><a class="tmenu-item tmenu-manage<%= tmanage.active ? ' active' : '' %>" href="<%= tmanage.href %>">Manage tournaments</a><% } %>
           </nav>
         </details>
       <% } %>
       <nav class="header-nav" aria-label="Account">
         <% if (isAdmin) { %>
           <a class="nav-button" href="/admin">Admin</a>
+          <a class="nav-button" href="/admin/tournaments">Tournaments</a>
           <form method="post" action="/admin/logout" class="inline">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button class="nav-button nav-button-quiet" type="submit">Log out</button>

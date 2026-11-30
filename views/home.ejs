@@ -17,7 +17,9 @@
         <% if (c.teams) { %> · <%= c.teams %> teams<% } %>
         <% if (c.total) { %> · <%= c.played %>/<%= c.total %> played<% } %>
       </span>
-      <span class="t-next"><%= c.nextDate ? 'Next games: ' + h.formatDate(c.nextDate) : (c.total ? 'All games played' : 'No fixtures yet') %></span>
+      <span class="t-next"><%= c.nextDate ? 'Next games: ' + h.formatDate(c.nextDate)
+             : c.toPlay ? c.toPlay + (c.toPlay === 1 ? ' game' : ' games') + ' to play, dates to be confirmed'
+             : c.total ? 'All games played' : 'No fixtures yet' %></span>
       <span class="t-go">View fixtures &amp; standings &rarr;</span>
     </a>
   <% }) %>

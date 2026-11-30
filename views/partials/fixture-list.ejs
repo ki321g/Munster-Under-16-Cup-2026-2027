@@ -1,7 +1,7 @@
 <% blocks.forEach(function (block) { %>
   <div class="match-day">
     <div class="match-day-head">
-      <span><%= h.formatDate(block.date) %></span>
+      <span><%= h.dayLabel(block.date) %></span>
       <span class="count"><%= block.fixtures.length %> <%= block.fixtures.length === 1 ? 'match' : 'matches' %></span>
     </div>
     <ul class="fixture-list">
@@ -11,7 +11,7 @@
           <% if (h.hasScore(f)) { %>
             <span class="mid score"><%= f.homeScore %><span class="dash">&ndash;</span><%= f.awayScore %></span>
           <% } else { %>
-            <span class="mid time"><%= f.scoreText || (h.isResult(f) ? 'No score' : f.time) || 'v' %></span>
+            <span class="mid time"><%= f.scoreText || (h.isResult(f) ? 'No score' : f.time) || (f.date ? 'v' : 'TBC') %></span>
           <% } %>
           <span class="team away<%= h.hasScore(f) && f.awayScore > f.homeScore ? ' winner' : '' %>"><%= f.away %></span>
           <% var tries = h.hasScore(f) && f.homeTries != null && f.awayTries != null ? 'Tries ' + f.homeTries + '–' + f.awayTries : ''; %>

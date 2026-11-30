@@ -84,7 +84,7 @@
         <% h.groupByDate(g.fixtures).forEach(function (block) { %>
           <div class="match-day">
             <div class="match-day-head">
-              <span><%= h.formatDate(block.date) %></span>
+              <span><%= h.dayLabel(block.date) %></span>
               <span class="count"><%= block.fixtures.length %> <%= block.fixtures.length === 1 ? 'match' : 'matches' %></span>
             </div>
             <ul class="fixture-list">
@@ -102,7 +102,7 @@
                   <% if (h.hasScore(f)) { %>
                     <span class="mid score"><%= f.homeScore %><span class="dash">&ndash;</span><%= f.awayScore %></span>
                   <% } else { %>
-                    <span class="mid time"><%= f.scoreText || 'No score' %></span>
+                    <span class="mid time"><%= f.scoreText || (h.isResult(f) ? 'No score' : f.date ? 'To play' : 'TBC') %></span>
                   <% } %>
                   <div class="actions">
                     <a class="button small" href="<%= adminBase %>/fixtures/<%= f.id %>/edit">Edit</a>

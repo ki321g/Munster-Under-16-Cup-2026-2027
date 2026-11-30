@@ -100,8 +100,11 @@ function parseFixtures($, groupKey) {
       return clean(($byClass.length ? $byClass : $lis.eq(idx)).text());
     };
 
-    const date = parseDate($ul.attr('data-date')) || parseDate(cell('date', 0));
-    if (!date) return; // header rows, menus, etc.
+    // Fixtures not yet scheduled are listed with the date "TBC": they are kept, with an empty date.
+    // A row with no date counts as a fixture only when it carries a fixture id (rules out headers, menus).
+    const fid = clean($ul.find('[data-fid]').first().attr('data-fid'));
+    const date = parseDate($ul.attr('data-date')) || parseDate(cell('date', 0)) || '';
+    if (!date && !fid) return;
 
     const home = clean($ul.attr('data-hometeam')) || cell('team1', 2);
     const away = clean($ul.attr('data-awayteam')) || cell('team2', 4);
@@ -116,14 +119,14 @@ function parseFixtures($, groupKey) {
       });
     }
 
-    const fid = clean($ul.find('[data-fid]').first().attr('data-fid'));
     const sourceId = fid || crypto.createHash('sha1').update(`${date}|${home}|${away}`).digest('hex').slice(0, 10);
     const inResults = $ul.closest('#results_league').length > 0;
 
     const fixture = {
       id: `${groupKey}-${sourceId}`,
       date,
-      time: parseTime($ul.attr('data-time')) || parseTime(cell('time', 1)),
+      // Unscheduled fixtures show a placeholder time of 00:00: not a real kick-off.
+      time: date ? parseTime($ul.attr('data-time')) || parseTime(cell('time', 1)) : '',
       home,
       away,
       ...parseScore(

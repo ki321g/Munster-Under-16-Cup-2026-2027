@@ -63,7 +63,7 @@ router.post('/logout', (req, res) => {
 
 router.use(sec.requireAdmin);
 
-/** Tournament menu in the header: every tournament plus the "Manage tournaments" link. */
+/** Tournament menu in the header (admin addresses). */
 function setNav(req, res, activeKey) {
   res.locals.tournamentNav = req.doc.catalog.tournaments.map((x) => ({
     label: x.label,
@@ -71,7 +71,6 @@ function setNav(req, res, activeKey) {
     href: `/admin/${x.key}`,
     active: x.key === activeKey,
   }));
-  res.locals.tournamentManage = { href: '/admin/tournaments', active: activeKey === null };
 }
 
 // Every admin page shows the tournament menu, so the store is read once per request and reused.
@@ -315,7 +314,9 @@ function readFixtureForm(body) {
     comment: text(body.comment, 200),
   };
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.date) || isNaN(new Date(`${values.date}T00:00:00Z`))) errors.push('Date is required.');
+  // A blank date means "to be confirmed".
+  if (values.date && (!/^\d{4}-\d{2}-\d{2}$/.test(values.date) || isNaN(new Date(`${values.date}T00:00:00Z`)))) errors.push('Date is not valid.');
+  if (!values.date && values.homeScore !== null) errors.push('A fixture with a score needs a date.');
   if (values.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.time)) errors.push('Time must be HH:MM.');
   if (!values.home || !values.away) errors.push('Both teams are required.');
   if ((values.homeScore === null) !== (values.awayScore === null)) errors.push('Enter both scores or neither.');
