@@ -84,9 +84,10 @@ small { color: var(--muted); font-weight: normal; }
 .nav-button-quiet:hover { background: rgba(255, 255, 255, .12); }
 
 .tabbar { background: var(--surface); border-bottom: 1px solid var(--line); }
-.tabs { display: flex; gap: 4px; justify-content: center; }
+.tabs { display: flex; gap: 4px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 .tab {
-  flex: 1; max-width: 220px; text-align: center; padding: 14px 16px 11px; text-decoration: none;
+  flex: 1 0 auto; max-width: 220px; text-align: center; padding: 14px 16px 11px; text-decoration: none; white-space: nowrap;
   font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent;
 }
 .tab:hover { color: var(--text); }
@@ -321,7 +322,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   .brand { gap: 8px; }
   .nav-button { padding: 8px 10px; font-size: .82rem; }
   .header-nav { gap: 6px; }
-  .tab { max-width: none; padding: 12px 8px 9px; font-size: .92rem; }
+  .tab { max-width: none; padding: 12px 12px 9px; font-size: .92rem; }
   h1 { font-size: 1.25rem; }
   .group-side { width: 100%; }
   .admin-fixture { grid-template-columns: minmax(0, 1fr) auto; padding: 10px; }

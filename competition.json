@@ -1,25 +1,77 @@
 {
-  "site": {
-    "title": "Munster Cup",
-    "tagline": "Fixtures, results & standings",
-    "badge": "MC",
-    "sourceName": "munsterrugby.sportlomo.com",
-    "sourceUrl": "https://munsterrugby.sportlomo.com/"
-  },
+	"site": {
+		"title": "Munster Cup",
+		"tagline": "Fixtures, results & standings",
+		"badge": "MC",
+		"sourceName": "munsterrugby.sportlomo.com",
+		"sourceUrl": "https://munsterrugby.sportlomo.com/"
+	},
 
-  "defaultTournament": "u16",
+	"defaultTournament": "u16",
 
-  "tournaments": [
-    {
-      "key": "u16",
-      "title": "Munster U16 Cup",
-      "label": "U16",
-      "defaultGroup": "g2",
-      "showKnockout": true,
-      "groups": [
-        { "key": "g1", "label": "Group 1", "url": "https://munsterrugby.sportlomo.com/league/221332/" },
-        { "key": "g2", "label": "Group 2", "url": "https://munsterrugby.sportlomo.com/league/221333/" }
-      ]
-    }
-  ]
+	"tournaments": [
+		{
+			"key": "u16",
+			"title": "Munster U16 Cup",
+			"label": "U16 Cup",
+			"defaultGroup": "g2",
+			"showKnockout": true,
+			"groups": [
+				{
+					"key": "g1",
+					"label": "Group 1",
+					"url": "https://munsterrugby.sportlomo.com/league/221332/"
+				},
+				{
+					"key": "g2",
+					"label": "Group 2",
+					"url": "https://munsterrugby.sportlomo.com/league/221333/"
+				}
+			]
+		},
+		{
+			"key": "u16-conference",
+			"title": "U16 Munster Conference",
+			"label": "U16 Conference",
+			"defaultGroup": "g5",
+			"showKnockout": false,
+			"groups": [
+				{
+					"key": "g1",
+					"label": "Group 1",
+					"url": "https://munsterrugby.sportlomo.com/league/219991/"
+				},
+				{
+					"key": "g2",
+					"label": "Group 2",
+					"url": "https://munsterrugby.sportlomo.com/league/219992/"
+				},
+				{
+					"key": "g3",
+					"label": "Group 3",
+					"url": "https://munsterrugby.sportlomo.com/league/219993/"
+				},
+				{
+					"key": "g4",
+					"label": "Group 4",
+					"url": "https://munsterrugby.sportlomo.com/league/219994/"
+				},
+				{
+					"key": "g5",
+					"label": "Group 5",
+					"url": "https://munsterrugby.sportlomo.com/league/219995/"
+				},
+				{
+					"key": "g6",
+					"label": "Group 6",
+					"url": "https://munsterrugby.sportlomo.com/league/219996/"
+				},
+				{
+					"key": "g7",
+					"label": "Group 7",
+					"url": "https://munsterrugby.sportlomo.com/league/219998/"
+				}
+			]
+		}
+	]
 }

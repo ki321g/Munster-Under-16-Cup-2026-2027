@@ -11,11 +11,12 @@
           <% if (h.hasScore(f)) { %>
             <span class="mid score"><%= f.homeScore %><span class="dash">&ndash;</span><%= f.awayScore %></span>
           <% } else { %>
-            <span class="mid time"><%= f.scoreText || f.time || 'v' %></span>
+            <span class="mid time"><%= f.scoreText || (h.isResult(f) ? 'No score' : f.time) || 'v' %></span>
           <% } %>
           <span class="team away<%= h.hasScore(f) && f.awayScore > f.homeScore ? ' winner' : '' %>"><%= f.away %></span>
-          <% if (f.venue || f.comment) { %>
-            <span class="meta"><%= [f.venue, f.comment].filter(Boolean).join(' · ') %></span>
+          <% var tries = h.hasScore(f) && f.homeTries != null && f.awayTries != null ? 'Tries ' + f.homeTries + '–' + f.awayTries : ''; %>
+          <% if (tries || f.venue || f.comment) { %>
+            <span class="meta"><%= [tries, f.venue, f.comment].filter(Boolean).join(' · ') %></span>
           <% } %>
         </li>
       <% }) %>

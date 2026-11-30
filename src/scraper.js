@@ -33,25 +33,38 @@ function parseTime(text) {
   return m ? `${pad(m[1])}:${m[2]}` : '';
 }
 
+/** Leading whole number of a value such as "36", "36 (6 3 )" or "36(6T)". */
 function toScore(v) {
-  const s = clean(v);
-  return /^\d{1,3}$/.test(s) ? Number(s) : null;
+  const m = clean(v).match(/^(\d{1,3})(?!\d)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Tries from "36(6T)". Null when not stated. */
+function toTries(v) {
+  const m = clean(v).match(/\(\s*(\d{1,2})\s*T\s*\)/i);
+  return m ? Number(m[1]) : null;
 }
 
 /**
- * Score format on the site is unconfirmed, so be flexible:
- * 1. data-homescore / data-awayscore attributes when both numeric
- * 2. "12 - 7", "12:7", "12 v 7" style text
- * 3. any text containing exactly two numbers
+ * Scores as published on SportLoMo look like "36(6T) V 7(1T)" (points, tries), with
+ * data-homescore="36 (6 3 )" on the row. Sources are tried in this order:
+ * 1. data-homescore / data-awayscore attributes (leading number)
+ * 2. the two score spans in the cell
+ * 3. free text: "12 - 7", "12:7", "12 v 7", with or without bracketed extras
+ * 4. any text containing exactly two numbers
  * Anything else (e.g. "P - P") is kept verbatim in scoreText.
  */
-function parseScore(text, homeAttr, awayAttr) {
+function parseScore(text, homeAttr, awayAttr, homeSpan, awaySpan) {
   const scoreText = clean(text);
   let home = toScore(homeAttr);
   let away = toScore(awayAttr);
   if (home === null || away === null) {
+    home = toScore(homeSpan);
+    away = toScore(awaySpan);
+  }
+  if (home === null || away === null) {
     home = away = null;
-    const m = scoreText.match(/(\d{1,3})\s*(?:-|–|—|:|vs?\.?)\s*(\d{1,3})/i);
+    const m = scoreText.match(/(\d{1,3})\s*(?:\([^)]*\))?\s*(?:-|–|—|:|vs?\.?)\s*(\d{1,3})/i);
     if (m) {
       home = Number(m[1]);
       away = Number(m[2]);
@@ -63,7 +76,13 @@ function parseScore(text, homeAttr, awayAttr) {
       }
     }
   }
-  return { homeScore: home, awayScore: away, scoreText: home === null ? scoreText : '' };
+  return {
+    homeScore: home,
+    awayScore: away,
+    homeTries: home === null ? null : toTries(homeSpan),
+    awayTries: away === null ? null : toTries(awaySpan),
+    scoreText: home === null ? scoreText : '',
+  };
 }
 
 function parseFixtures($, groupKey) {
@@ -107,7 +126,13 @@ function parseFixtures($, groupKey) {
       time: parseTime($ul.attr('data-time')) || parseTime(cell('time', 1)),
       home,
       away,
-      ...parseScore(cell('tscore', 3), $ul.attr('data-homescore'), $ul.attr('data-awayscore')),
+      ...parseScore(
+        cell('tscore', 3),
+        $ul.attr('data-homescore'),
+        $ul.attr('data-awayscore'),
+        $ul.find('.score-value.fir').first().text(),
+        $ul.find('.score-value.sec').first().text(),
+      ),
       venue,
       comment: clean($ul.attr('data-comment')) || cell('comment', 5),
       inResults,

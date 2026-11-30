@@ -35,6 +35,8 @@
         var active = t.dataset.tab === key;
         t.classList.toggle('active', active);
         t.setAttribute('aria-selected', active ? 'true' : 'false');
+        // With many groups the tab strip scrolls sideways: keep the chosen tab in view.
+        if (active && name === MAIN && t.scrollIntoView) t.scrollIntoView({ inline: 'center', block: 'nearest' });
       });
       return key;
     };
