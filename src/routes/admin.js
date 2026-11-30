@@ -28,6 +28,10 @@ function groupMeta(key) {
   return config.groups.find((g) => g.key === key);
 }
 
+function notFound(res, what) {
+  res.status(404).render('error', { title: 'Not found', message: `${what} not found.` });
+}
+
 // ---------- login / logout ----------
 
 router.get('/login', (req, res) => {
@@ -57,8 +61,8 @@ router.use(sec.requireAdmin);
 
 // ---------- dashboard ----------
 
-router.get('/', (req, res) => {
-  const data = store.load();
+router.get('/', async (req, res) => {
+  const data = await store.read();
   const groups = config.groups.map((g) => ({
     ...g,
     name: data.groups[g.key].name,
@@ -119,8 +123,7 @@ function readFixtureForm(body) {
   return { values, errors };
 }
 
-function teamNames() {
-  const data = store.load();
+function teamNames(data) {
   const names = new Set();
   for (const g of Object.values(data.groups)) {
     g.standings.forEach((r) => names.add(r.team));
@@ -129,79 +132,92 @@ function teamNames() {
   return [...names].sort();
 }
 
-function renderFixtureForm(res, opts) {
+function renderFixtureForm(res, data, opts) {
   res.status(opts.errors && opts.errors.length ? 400 : 200).render('admin/fixture-form', {
     title: opts.fixture.id ? 'Edit fixture' : 'Add fixture',
     groups: config.groups,
-    teams: teamNames(),
+    teams: teamNames(data),
     errors: [],
     ...opts,
   });
 }
 
-router.get('/fixtures/new', (req, res) => {
-  const groupKey = groupMeta(req.query.group) ? req.query.group : config.groups[0].key;
-  renderFixtureForm(res, { fixture: { date: '', time: '', home: '', away: '', homeScore: null, awayScore: null, venue: '', comment: '' }, groupKey });
+router.get('/fixtures/new', async (req, res) => {
+  const groupKey = groupMeta(req.query.group) ? req.query.group : config.defaultGroup;
+  renderFixtureForm(res, await store.read(), {
+    fixture: { date: '', time: '', home: '', away: '', homeScore: null, awayScore: null, venue: '', comment: '' },
+    groupKey,
+  });
 });
 
-router.post('/fixtures', (req, res) => {
+router.post('/fixtures', async (req, res) => {
   const groupKey = groupMeta(req.body.group) ? req.body.group : null;
   const { values, errors } = readFixtureForm(req.body);
   if (!groupKey) errors.push('Choose a group.');
-  if (errors.length) return renderFixtureForm(res, { fixture: values, groupKey: groupKey || config.groups[0].key, errors });
+  if (errors.length) {
+    return renderFixtureForm(res, await store.read(), { fixture: values, groupKey: groupKey || config.defaultGroup, errors });
+  }
 
-  store.load().groups[groupKey].fixtures.push({
-    id: `m-${crypto.randomBytes(6).toString('hex')}`,
-    ...values,
-    scoreText: '',
-    inResults: false,
-    hidden: false,
-    locked: true,
-    manual: true,
-    updatedAt: new Date().toISOString(),
+  await store.update((data) => {
+    data.groups[groupKey].fixtures.push({
+      id: `m-${crypto.randomBytes(6).toString('hex')}`,
+      ...values,
+      scoreText: '',
+      inResults: false,
+      hidden: false,
+      locked: true,
+      manual: true,
+      updatedAt: new Date().toISOString(),
+    });
   });
-  store.save();
   flash(req, 'ok', `Added ${values.home} v ${values.away}.`);
   res.redirect('/admin');
 });
 
-router.param('id', (req, res, next, id) => {
-  const found = store.findFixture(id);
-  if (!found) return res.status(404).render('error', { title: 'Not found', message: 'Fixture not found.' });
-  req.found = found;
-  next();
+router.get('/fixtures/:id/edit', async (req, res) => {
+  const data = await store.read();
+  const found = store.findFixture(data, req.params.id);
+  if (!found) return notFound(res, 'Fixture');
+  renderFixtureForm(res, data, { fixture: found.fixture, groupKey: found.group.key });
 });
 
-router.get('/fixtures/:id/edit', (req, res) => {
-  renderFixtureForm(res, { fixture: req.found.fixture, groupKey: req.found.group.key });
-});
-
-router.post('/fixtures/:id', (req, res) => {
-  const { fixture, group } = req.found;
+router.post('/fixtures/:id', async (req, res) => {
   const { values, errors } = readFixtureForm(req.body);
-  if (errors.length) return renderFixtureForm(res, { fixture: { ...values, id: fixture.id }, groupKey: group.key, errors });
+  if (errors.length) {
+    const data = await store.read();
+    const found = store.findFixture(data, req.params.id);
+    if (!found) return notFound(res, 'Fixture');
+    return renderFixtureForm(res, data, { fixture: { ...values, id: found.fixture.id }, groupKey: found.group.key, errors });
+  }
 
-  Object.assign(fixture, values, {
-    scoreText: '',
-    inResults: values.homeScore !== null,
-    locked: true, // protect from the automatic fetch
-    updatedAt: new Date().toISOString(),
+  const saved = await store.update((data) => {
+    const found = store.findFixture(data, req.params.id);
+    if (!found) return false;
+    Object.assign(found.fixture, values, {
+      scoreText: '',
+      inResults: values.homeScore !== null,
+      locked: true, // protect from the automatic fetch
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
   });
-  store.save();
-  flash(req, 'ok', `Saved and locked ${fixture.home} v ${fixture.away}.`);
+  if (!saved) return notFound(res, 'Fixture');
+  flash(req, 'ok', `Saved and locked ${values.home} v ${values.away}.`);
   res.redirect('/admin');
 });
 
 function fixtureAction(name, apply, message) {
-  router.post(`/fixtures/:id/${name}`, (req, res) => {
-    const { fixture, group } = req.found;
-    const result = apply(fixture, group);
-    if (result === false) {
-      flash(req, 'error', 'That action is not available for this fixture.');
-    } else {
-      store.save();
-      flash(req, 'ok', `${message}: ${fixture.home} v ${fixture.away}.`);
-    }
+  router.post(`/fixtures/:id/${name}`, async (req, res) => {
+    const outcome = await store.update((data) => {
+      const found = store.findFixture(data, req.params.id);
+      if (!found) return { status: 'missing' };
+      const label = `${found.fixture.home} v ${found.fixture.away}`;
+      if (apply(found.fixture, found.group) === false) return { status: 'denied' };
+      return { status: 'ok', label };
+    });
+    if (outcome.status === 'missing') return notFound(res, 'Fixture');
+    if (outcome.status === 'denied') flash(req, 'error', 'That action is not available for this fixture.');
+    else flash(req, 'ok', `${message}: ${outcome.label}.`);
     res.redirect('/admin');
   });
 }
@@ -217,23 +233,29 @@ fixtureAction('delete', (f, g) => {
 // ---------- standings ----------
 
 router.param('group', (req, res, next, key) => {
-  if (!groupMeta(key)) return res.status(404).render('error', { title: 'Not found', message: 'Group not found.' });
-  req.group = store.load().groups[key];
   req.groupMeta = groupMeta(key);
+  if (!req.groupMeta) return notFound(res, 'Group');
   next();
 });
 
-router.get('/standings/:group', (req, res) => {
-  res.render('admin/standings-form', {
-    title: `Edit standings - ${req.groupMeta.label}`,
-    meta: req.groupMeta,
-    locked: req.group.standingsLocked,
-    rows: [...req.group.standings].sort((a, b) => a.pos - b.pos),
+function renderStandingsForm(res, meta, opts) {
+  res.status(opts.errors.length ? 400 : 200).render('admin/standings-form', {
+    title: `Edit standings - ${meta.label}`,
+    meta,
+    ...opts,
+  });
+}
+
+router.get('/standings/:group', async (req, res) => {
+  const group = (await store.read()).groups[req.groupMeta.key];
+  renderStandingsForm(res, req.groupMeta, {
+    locked: group.standingsLocked,
+    rows: [...group.standings].sort((a, b) => a.pos - b.pos),
     errors: [],
   });
 });
 
-router.post('/standings/:group', (req, res) => {
+router.post('/standings/:group', async (req, res) => {
   const col = (name) => [].concat(req.body[name] || []);
   const teams = col('team');
   const errors = [];
@@ -253,21 +275,23 @@ router.post('/standings/:group', (req, res) => {
   });
 
   if (errors.length) {
-    return res.status(400).render('admin/standings-form', {
-      title: `Edit standings - ${req.groupMeta.label}`, meta: req.groupMeta, locked: req.group.standingsLocked, rows, errors,
-    });
+    const group = (await store.read()).groups[req.groupMeta.key];
+    return renderStandingsForm(res, req.groupMeta, { locked: group.standingsLocked, rows, errors });
   }
 
-  req.group.standings = rows.sort((a, b) => a.pos - b.pos);
-  req.group.standingsLocked = true;
-  store.save();
+  await store.update((data) => {
+    const group = data.groups[req.groupMeta.key];
+    group.standings = rows.sort((a, b) => a.pos - b.pos);
+    group.standingsLocked = true;
+  });
   flash(req, 'ok', `${req.groupMeta.label} standings saved and locked.`);
   res.redirect('/admin');
 });
 
-router.post('/standings/:group/unlock', (req, res) => {
-  req.group.standingsLocked = false;
-  store.save();
+router.post('/standings/:group/unlock', async (req, res) => {
+  await store.update((data) => {
+    data.groups[req.groupMeta.key].standingsLocked = false;
+  });
   flash(req, 'ok', `${req.groupMeta.label} standings unlocked (next fetch will overwrite).`);
   res.redirect('/admin');
 });

@@ -27,8 +27,21 @@ if (!sessionSecret) {
   console.warn('[config] SESSION_SECRET not set - using a random one (admin sessions end on restart).');
 }
 
+// DATABASE_URL may contain the literal placeholder [YOUR-DATABASE-PASSWORD] (as Supabase shows it);
+// it is replaced with the URL-encoded DATABASE_PASSWORD so special characters are handled.
+const PASSWORD_PLACEHOLDER = '[YOUR-DATABASE-PASSWORD]';
+let databaseUrl = (process.env.DATABASE_URL || '').trim();
+if (databaseUrl.includes(PASSWORD_PLACEHOLDER)) {
+  if (!process.env.DATABASE_PASSWORD) {
+    console.error(`DATABASE_URL contains ${PASSWORD_PLACEHOLDER} but DATABASE_PASSWORD is not set.`);
+    process.exit(1);
+  }
+  databaseUrl = databaseUrl.replace(PASSWORD_PLACEHOLDER, encodeURIComponent(process.env.DATABASE_PASSWORD));
+}
+
 module.exports = {
   isProd,
+  databaseUrl,
   port: Number(process.env.PORT) || 3000,
   dataDir: path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data')),
   adminUser: process.env.ADMIN_USER || '',

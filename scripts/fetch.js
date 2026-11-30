@@ -37,9 +37,13 @@ async function dryRun() {
 async function save() {
   const { runFetch } = require('../src/fetchJob');
   const store = require('../src/store');
-  const result = await runFetch('cli');
-  console.log(`Saved to ${store.file}`);
-  process.exitCode = result.ok ? 0 : 1;
+  try {
+    const result = await runFetch('cli');
+    console.log(`Saved to ${store.name}`);
+    process.exitCode = result.ok ? 0 : 1;
+  } finally {
+    await store.close();
+  }
 }
 
 (process.argv.includes('--save') ? save() : dryRun()).catch((err) => {

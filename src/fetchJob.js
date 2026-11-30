@@ -41,29 +41,34 @@ function mergeGroup(group, scraped) {
 
 let running = null;
 
-/** Fetch both groups and merge. Concurrent calls share one run. */
+/** Fetch both groups and merge. Concurrent calls in this process share one run. */
 function runFetch(reason = 'manual') {
   if (running) return running;
   running = (async () => {
-    const data = store.load();
+    // Scrape first (slow, network), then merge inside one short locked update.
+    const scraped = {};
     const errors = [];
-    const summary = [];
-
     for (const g of config.groups) {
       try {
-        const scraped = await fetchLeaguePage(g.url, g.key);
-        const updated = mergeGroup(data.groups[g.key], scraped);
-        summary.push(`${g.label}: ${scraped.fixtures.length} fixtures (${updated} updated), ${scraped.standings.length} standings rows`);
+        scraped[g.key] = await fetchLeaguePage(g.url, g.key);
       } catch (err) {
         errors.push(`${g.label}: ${err.message}`);
       }
     }
 
-    const now = new Date().toISOString();
-    data.lastFetchAttemptAt = now;
-    data.lastFetchError = errors.length ? errors.join('; ') : null;
-    if (errors.length < config.groups.length) data.lastFetchAt = now;
-    store.save();
+    const summary = await store.update((data) => {
+      const lines = [];
+      for (const g of config.groups) {
+        if (!scraped[g.key]) continue;
+        const updated = mergeGroup(data.groups[g.key], scraped[g.key]);
+        lines.push(`${g.label}: ${scraped[g.key].fixtures.length} fixtures (${updated} updated), ${scraped[g.key].standings.length} standings rows`);
+      }
+      const now = new Date().toISOString();
+      data.lastFetchAttemptAt = now;
+      data.lastFetchError = errors.length ? errors.join('; ') : null;
+      if (errors.length < config.groups.length) data.lastFetchAt = now;
+      return lines;
+    });
 
     console.log(`[fetch:${reason}] ${summary.join(' | ') || 'nothing fetched'}${errors.length ? ' | ERRORS: ' + errors.join('; ') : ''}`);
     return { ok: errors.length === 0, summary, errors };
@@ -73,8 +78,8 @@ function runFetch(reason = 'manual') {
   return running;
 }
 
-function isStale() {
-  const { lastFetchAt } = store.load();
+async function isStale() {
+  const { lastFetchAt } = await store.read();
   if (!lastFetchAt) return true;
   return Date.now() - new Date(lastFetchAt).getTime() > config.staleAfterDays * 24 * 60 * 60 * 1000;
 }

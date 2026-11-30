@@ -7,8 +7,8 @@ const h = require('../helpers');
 
 const router = express.Router();
 
-router.get('/', (req, res) => {
-  const data = store.load();
+router.get('/', async (req, res) => {
+  const data = await store.read();
   const groups = config.groups.map((g) => {
     const group = data.groups[g.key];
     const visible = group.fixtures.filter((f) => !f.hidden).sort(h.byDateAsc);

@@ -68,11 +68,10 @@ app.use((err, req, res, next) => {
   res.status(500).render('error', { title: 'Error', message: 'Something went wrong.' });
 });
 
-store.load();
-
-app.listen(config.port, () => {
+function start() {
+  return app.listen(config.port, () => {
   console.log(`Munster U16 Cup listening on http://localhost:${config.port}`);
-  console.log(`Data file: ${store.file}`);
+  console.log(`Storage: ${store.name}`);
   if (!sec.adminConfigured()) {
     console.warn('[config] ADMIN_USER / ADMIN_PASSWORD_HASH not set (or hash invalid) - admin login is disabled.');
   }
@@ -81,7 +80,13 @@ app.listen(config.port, () => {
     runFetch('cron').catch((err) => console.error('[fetch:cron]', err));
   }, { timezone: config.cronTimezone });
 
-  if (isStale()) {
-    runFetch('startup').catch((err) => console.error('[fetch:startup]', err));
-  }
-});
+  isStale()
+    .then((stale) => (stale ? runFetch('startup') : null))
+    .catch((err) => console.error('[fetch:startup]', err.message));
+  });
+}
+
+// Run directly (npm start) -> listen. When imported (tests, serverless wrappers) just export the app.
+if (require.main === module) start();
+
+module.exports = app;
