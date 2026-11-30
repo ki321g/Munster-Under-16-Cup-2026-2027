@@ -25,6 +25,22 @@ function match(id, label, short, homeSource, awaySource) {
 /** Default bracket: 1st v 4th and 2nd v 3rd across the two groups; group winners can only meet in the final. */
 function defaultKnockout() {
   const [a, b] = config.groups.map((g) => g.key);
+  if (!b) {
+    // Single group: top four go straight to semi-finals.
+    return {
+      rounds: [
+        {
+          key: 'sf',
+          name: 'Semi-finals',
+          matches: [
+            match('sf1', 'Semi-final 1', 'SF1', `${a}:1`, `${a}:4`),
+            match('sf2', 'Semi-final 2', 'SF2', `${a}:2`, `${a}:3`),
+          ],
+        },
+        { key: 'f', name: 'Final', matches: [match('f1', 'Final', 'Final', 'W:sf1', 'W:sf2')] },
+      ],
+    };
+  }
   return {
     rounds: [
       {

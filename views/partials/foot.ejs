@@ -1,7 +1,7 @@
 </main>
 <footer class="site-footer">
   <div class="wrap">
-    <p>Unofficial page. Data from <a href="https://munsterrugby.sportlomo.com/" rel="noopener">munsterrugby.sportlomo.com</a>. Check with your club before travelling.</p>
+    <p>Unofficial page.<% if (site.sourceUrl) { %> Data from <a href="<%= site.sourceUrl %>" target="_blank" rel="noopener noreferrer"><%= site.sourceName || site.sourceUrl %></a>.<% } %> Check with your club before travelling.</p>
   </div>
 </footer>
 <script src="/app.js" defer></script>

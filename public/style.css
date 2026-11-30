@@ -188,7 +188,7 @@ th { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: u
 .site-footer p { margin: 0; }
 
 /* ---------- knockout bracket ---------- */
-.ko-note { margin: -8px 0 20px; color: var(--muted); font-size: .9rem; max-width: 70ch; }
+.ko-note { margin: 0 0 20px; color: var(--muted); font-size: .9rem; max-width: 70ch; }
 .ko-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
 .ko-round { display: flex; flex-direction: column; min-width: 0; }
 .ko-round-title {
@@ -216,6 +216,12 @@ th { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: u
   border-top: 1px solid var(--line); font-size: .78rem; color: var(--muted);
 }
 .fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0; display: grid; gap: 12px; }
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px; box-shadow: var(--shadow);
+}
+.setting-row .hint { margin: 2px 0 0; font-size: .82rem; }
+.badge-on { background: var(--ok-bg); color: var(--ok-text); border-color: transparent; }
 .fieldset legend { font-size: .8rem; font-weight: 700; padding: 0 6px; color: var(--muted); }
 
 /* ---------- admin ---------- */

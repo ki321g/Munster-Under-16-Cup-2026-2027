@@ -52,6 +52,7 @@ app.use((req, res, next) => {
   res.locals.csrfToken = (req.session && req.session.csrf) || ''; // for the header log-out form
   res.locals.flash = null;
   res.locals.defaultGroup = config.defaultGroup;
+  res.locals.site = config.site;
   next();
 });
 
@@ -70,7 +71,7 @@ app.use((err, req, res, next) => {
 
 function start() {
   return app.listen(config.port, () => {
-  console.log(`Munster U16 Cup listening on http://localhost:${config.port}`);
+  console.log(`${config.site.title} listening on http://localhost:${config.port}`);
   console.log(`Storage: ${store.name}`);
   if (!sec.adminConfigured()) {
     console.warn('[config] ADMIN_USER / ADMIN_PASSWORD_HASH not set (or hash invalid) - admin login is disabled.');

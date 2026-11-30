@@ -75,6 +75,7 @@ router.get('/', async (req, res) => {
     title: 'Admin',
     groups,
     knockout: resolveKnockout(data, h.isResult),
+    showKnockout: data.settings.showKnockout,
     lastFetchAt: data.lastFetchAt,
     lastFetchAttemptAt: data.lastFetchAttemptAt,
     lastFetchError: data.lastFetchError,
@@ -353,6 +354,15 @@ function renderKnockoutForm(res, data, match, errors) {
     errors,
   });
 }
+
+router.post('/settings/knockout', async (req, res) => {
+  const show = req.body.show === 'on';
+  await store.update((data) => {
+    data.settings.showKnockout = show;
+  });
+  flash(req, 'ok', show ? 'Knockout section is now shown on the public page.' : 'Knockout section is now hidden from the public page.');
+  res.redirect('/admin');
+});
 
 router.post('/knockout/reset', async (req, res) => {
   await store.update((data) => {

@@ -28,9 +28,9 @@ router.get('/', async (req, res) => {
     };
   });
   res.render('index', {
-    title: 'Munster U16 Cup',
+    title: config.site.title,
     groups,
-    knockout: resolveKnockout(data, h.isResult),
+    knockout: data.settings.showKnockout ? resolveKnockout(data, h.isResult) : null,
     lastFetchAt: data.lastFetchAt,
   });
 });

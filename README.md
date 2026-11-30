@@ -11,7 +11,7 @@ Data is scraped (cheerio) from the server-rendered SportLoMo pages:
 
 - Public, mobile-friendly page: standings, results and upcoming fixtures per group.
 - Admin area (`/admin`): edit/add fixtures and scores, hide/restore fixtures, edit standings, "Fetch results now".
-- Knockout tab (quarter-finals, semi-finals, final). Default pairings are 1st v 4th and 2nd v 3rd across the two groups. Slots show placeholders such as "1st Group 1" and fill in automatically once every game in a group has a result; winners move on once a knockout match has a score. Admin can change who plays whom, dates, venues and scores, or reset the bracket. The automatic fetch never touches it.
+- Knockout tab (quarter-finals, semi-finals, final). Default pairings are 1st v 4th and 2nd v 3rd across the two groups. Slots show placeholders such as "1st Group 1" and fill in automatically once every game in a group has a result; winners move on once a knockout match has a score. Admin can change who plays whom, dates, venues and scores, reset the bracket, and switch the whole Knockout tab on or off for visitors. The automatic fetch never touches it.
 - Edited items are **locked** so the automatic fetch never overwrites them (unlock from the admin page to hand them back to the fetch).
 - Automatic fetch every Sunday 21:00 Europe/Dublin (node-cron), plus a fetch on startup if the last one is more than 8 days old.
 - Storage: Supabase (over its HTTPS API) when `SUPABASE_URL` is set, otherwise one JSON file (`DATA_DIR/data.json`).
@@ -57,6 +57,7 @@ Exit code is non-zero if either group fails to fetch or parse.
 | `SESSION_SECRET` | in production | random per start | Signs the session cookie |
 | `SUPABASE_URL` | no | - | Supabase project URL, e.g. `https://<project-ref>.supabase.co`. When set, data lives in Supabase instead of the JSON file |
 | `SUPABASE_SECRET_KEY` | with `SUPABASE_URL` | - | Supabase **secret** key (`sb_secret_...`, or the legacy `service_role` key). Server-side only |
+| `SUPABASE_TABLE` | no | `u16cup_state` | Table used in Supabase. Give each site its own table when several share one project |
 | `CRON_SECRET` | no | - | Enables `GET /cron/fetch` for external schedulers; they must send `Authorization: Bearer <CRON_SECRET>` |
 | `DATA_DIR` | no | `./data` | Folder holding `data.json` when no database is configured |
 | `PORT` | no | `3000` | HTTP port |
@@ -67,6 +68,44 @@ Exit code is non-zero if either group fails to fetch or parse.
 Without `ADMIN_USER`/`ADMIN_PASSWORD_HASH` the public page works and admin login is disabled.
 
 The bcrypt hash contains `$` characters. If your platform or shell expands `$`, quote the value with single quotes.
+
+## Competition settings (competition.json)
+
+Everything that names the competition lives in one file, [competition.json](competition.json). Edit it to reuse the site for another league. No code changes needed.
+
+```json
+{
+  "title": "Munster U16 Cup",
+  "tagline": "Fixtures, results & standings",
+  "badge": "U16",
+  "sourceName": "munsterrugby.sportlomo.com",
+  "sourceUrl": "https://munsterrugby.sportlomo.com/",
+  "defaultGroup": "g2",
+  "groups": [
+    { "key": "g1", "label": "Group 1", "url": "https://munsterrugby.sportlomo.com/league/221332/" },
+    { "key": "g2", "label": "Group 2", "url": "https://munsterrugby.sportlomo.com/league/221333/" }
+  ],
+  "showKnockout": true
+}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `title` | Site name in the header and browser tab |
+| `tagline` | Small line under the title (optional) |
+| `badge` | Up to 4 characters shown in the red square (optional) |
+| `sourceName`, `sourceUrl` | Footer link to where the data comes from (optional) |
+| `groups` | One entry per group/league table. `key`: short id, lower-case letters and digits, unique, never change it once data exists. `label`: tab name. `url`: the SportLoMo league page |
+| `defaultGroup` | `key` of the tab opened first (optional, defaults to the first group) |
+| `showKnockout` | Whether the Knockout tab is shown before an admin has used the switch in the admin page |
+
+Notes:
+
+- Any number of groups works, including one. Mistakes in the file (duplicate keys, missing url, unknown `defaultGroup`) stop the app at start-up with a message saying what to fix.
+- The scraper understands SportLoMo league pages (`.../league/<id>/`). Other websites would need a new scraper.
+- The default knockout bracket uses the first two groups (1st v 4th, 2nd v 3rd across groups). With one group it is semi-finals from the top four. Admin can change every pairing.
+- Data is stored per group `key`. For a new competition use a fresh store: a different `DATA_DIR`, or another Supabase table (set `SUPABASE_TABLE` and create that table with `db/schema.sql`).
+- After editing the file, restart the app (or redeploy).
 
 ## Storage
 
@@ -147,7 +186,10 @@ Score parsing: no results had been published when this was built, so the format 
 
 ```
 server.js              Express app, cron schedule, startup fetch
-src/config.js          Environment configuration, group URLs
+competition.json       Competition name, groups and source URLs (edit this to reuse the site)
+src/config.js          Environment configuration
+src/competition.js     Loads and validates competition.json
+src/knockout.js        Knockout bracket: defaults and team resolution
 src/scraper.js         Fetch + cheerio parsing
 src/fetchJob.js        Merge scraped data into the store (respects locks)
 src/store.js           Storage: Supabase (HTTPS API) or JSON file

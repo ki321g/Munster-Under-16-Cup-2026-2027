@@ -39,6 +39,14 @@ if (supabaseUrl && !supabaseUrl.startsWith('https://')) {
   process.exit(1);
 }
 
+const supabaseTable = (process.env.SUPABASE_TABLE || 'u16cup_state').trim();
+if (!/^[a-z_][a-z0-9_]{0,62}$/.test(supabaseTable)) {
+  console.error('SUPABASE_TABLE must be a plain table name: lower-case letters, digits and underscores.');
+  process.exit(1);
+}
+
+const competition = require('./competition');
+
 module.exports = {
   isProd,
   supabaseUrl,
@@ -58,9 +66,11 @@ module.exports = {
   cronSchedule: '0 21 * * 0', // Sundays 21:00
   cronTimezone: 'Europe/Dublin',
   staleAfterDays: 8,
-  defaultGroup: 'g2', // group tab shown first on the public and admin pages
-  groups: [
-    { key: 'g1', label: 'Group 1', url: 'https://munsterrugby.sportlomo.com/league/221332/' },
-    { key: 'g2', label: 'Group 2', url: 'https://munsterrugby.sportlomo.com/league/221333/' },
-  ],
+  // Competition settings come from competition.json in the project root (see src/competition.js).
+  site: competition.site,
+  defaultGroup: competition.defaultGroup, // group tab shown first on the public and admin pages
+  groups: competition.groups,
+  showKnockoutDefault: competition.showKnockoutDefault,
+  // Supabase table holding the data. Give each site its own table when several share one Supabase project.
+  supabaseTable,
 };

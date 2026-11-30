@@ -1,4 +1,4 @@
-<%- include('partials/head', { tabs: groups.concat([{ key: 'ko', label: 'Knockout' }]) }) %>
+<%- include('partials/head', { tabs: knockout ? groups.concat([{ key: 'ko', label: 'Knockout' }]) : groups }) %>
 
 <% groups.forEach(function (g) { %>
   <section class="group" id="<%= g.key %>" data-tabset="groups" data-panel="<%= g.key %>">
@@ -74,6 +74,7 @@
   </section>
 <% }) %>
 
+<% if (knockout) { %>
 <section class="group" id="ko" data-tabset="groups" data-panel="ko">
   <div class="group-head">
     <div>
@@ -84,6 +85,7 @@
   <p class="ko-note">Teams are filled in automatically once every group game has a result. Until then each slot shows the group place that will qualify.</p>
   <%- include('partials/knockout', { rounds: knockout, admin: false }) %>
 </section>
+<% } %>
 
 <p class="updated">Last updated from source: <%= h.formatDateTime(lastFetchAt) %></p>
 

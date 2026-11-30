@@ -19,7 +19,11 @@ function emptyData() {
   for (const g of config.groups) {
     groups[g.key] = { key: g.key, name: '', fixtures: [], standings: [], standingsLocked: false };
   }
-  return { version: 1, lastFetchAt: null, lastFetchAttemptAt: null, lastFetchError: null, groups, knockout: defaultKnockout() };
+  return {
+    version: 1, lastFetchAt: null, lastFetchAttemptAt: null, lastFetchError: null, groups,
+    knockout: defaultKnockout(),
+    settings: { showKnockout: config.showKnockoutDefault },
+  };
 }
 
 function normalise(stored) {
@@ -30,6 +34,8 @@ function normalise(stored) {
     ...stored,
     groups: { ...data.groups, ...(stored.groups || {}) },
     knockout: stored.knockout && Array.isArray(stored.knockout.rounds) ? stored.knockout : defaultKnockout(),
+    // Until an admin flips the switch, the default from competition.json applies.
+    settings: { ...data.settings, ...(stored.settings || {}) },
   };
 }
 
@@ -87,7 +93,7 @@ function fileBackend() {
 // Plain HTTPS, so it works on IPv4-only and serverless hosts and through firewalls that block the Postgres port.
 // The table must exist first: see db/schema.sql.
 
-const TABLE = 'u16cup_state';
+const TABLE = config.supabaseTable;
 
 class StoreError extends Error {
   constructor(message, code) {
@@ -122,7 +128,7 @@ function supabaseBackend(baseUrl, key) {
 
     const detail = (json && (json.message || json.error)) || text.slice(0, 200);
     if (res.status === 404 || (json && ['PGRST205', '42P01'].includes(json.code))) {
-      throw new StoreError(`Table "${TABLE}" not found. Create it by running db/schema.sql in the Supabase SQL editor.`, 'NO_TABLE');
+      throw new StoreError(`Table "${TABLE}" not found. Create it by running db/schema.sql in the Supabase SQL editor (use the same table name there).`, 'NO_TABLE');
     }
     if (res.status === 401 || res.status === 403) {
       throw new StoreError(`Supabase rejected the key (${res.status}): ${detail}. SUPABASE_SECRET_KEY must be the secret (service role) key, not the publishable key.`, 'BAD_KEY');
