@@ -43,6 +43,8 @@ module.exports = {
   isProd,
   supabaseUrl,
   supabaseKey,
+  // Token for GET /cron/fetch (external schedulers). Endpoint is disabled when empty.
+  cronSecret: (process.env.CRON_SECRET || '').trim(),
   port: Number(process.env.PORT) || 3000,
   dataDir: path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data')),
   adminUser: process.env.ADMIN_USER || '',

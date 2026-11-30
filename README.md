@@ -56,6 +56,7 @@ Exit code is non-zero if either group fails to fetch or parse.
 | `SESSION_SECRET` | in production | random per start | Signs the session cookie |
 | `SUPABASE_URL` | no | - | Supabase project URL, e.g. `https://<project-ref>.supabase.co`. When set, data lives in Supabase instead of the JSON file |
 | `SUPABASE_SECRET_KEY` | with `SUPABASE_URL` | - | Supabase **secret** key (`sb_secret_...`, or the legacy `service_role` key). Server-side only |
+| `CRON_SECRET` | no | - | Enables `GET /cron/fetch` for external schedulers; they must send `Authorization: Bearer <CRON_SECRET>` |
 | `DATA_DIR` | no | `./data` | Folder holding `data.json` when no database is configured |
 | `PORT` | no | `3000` | HTTP port |
 | `NODE_ENV` | no | - | `production` enables secure cookies, HSTS, `trust proxy` |
@@ -127,6 +128,7 @@ Notes:
 
 - With the JSON file backend run **one instance only**. With the Supabase backend several instances are safe for data, but each always-on instance runs its own cron fetch.
 - The Sunday 21:00 fetch only fires if the process is running at that time. Hosts that put idle apps to sleep, or run the app as short-lived serverless functions, will not run it. There the only automatic refresh is the startup check (last fetch older than 8 days), plus the admin "Fetch results now" button.
+- **Scheduled fetch without an always-on process:** set `CRON_SECRET` and have the host scheduler (or any external scheduler) call `GET /cron/fetch` with the header `Authorization: Bearer <CRON_SECRET>` once a week. It runs the same fetch as the admin button and returns JSON. Scheduler timetables are usually in UTC: Sunday 21:00 Irish time is 21:00 UTC in winter and 20:00 UTC in summer. Without `CRON_SECRET` the endpoint answers 404.
 - On serverless hosts the login rate limit is counted per instance, so it is weaker than on a single always-on process.
 - Back up `DATA_DIR/data.json` (or the `u16cup_state` table) if admin edits matter to you.
 - Hosting choice: use a hosting option approved by your organisation's IT team.
