@@ -46,11 +46,13 @@ const running = new Map();
  * Concurrent calls for the same set in this process share one run.
  */
 function runFetch(reason = 'manual', keys) {
-  const wanted = config.tournaments.filter((t) => !keys || !keys.length || keys.includes(t.key));
-  const jobKey = wanted.map((t) => t.key).join(',');
+  const jobKey = keys && keys.length ? [...keys].sort().join(',') : '*';
   if (running.has(jobKey)) return running.get(jobKey);
 
   const job = (async () => {
+    const catalog = (await store.read()).catalog;
+    const wanted = catalog.tournaments.filter((t) => jobKey === '*' || keys.includes(t.key));
+
     // Scrape first, all groups at once (slow, network), then merge inside one short locked update.
     const scrapes = await Promise.all(
       wanted.flatMap((t) => t.groups.map((g) => fetchLeaguePage(g.url, g.key).then(
@@ -59,7 +61,7 @@ function runFetch(reason = 'manual', keys) {
       ))),
     );
 
-    const multi = config.tournaments.length > 1;
+    const multi = catalog.tournaments.length > 1;
     let summary = [];
     let errors = [];
 
@@ -69,6 +71,7 @@ function runFetch(reason = 'manual', keys) {
       const now = new Date().toISOString();
       for (const t of wanted) {
         const data = doc.tournaments[t.key];
+        if (!data || !store.findTournament(doc, t.key)) continue; // removed while we were fetching
         const failed = [];
         let succeeded = 0;
         for (const r of scrapes) {
@@ -78,7 +81,9 @@ function runFetch(reason = 'manual', keys) {
             failed.push(`${name}: ${r.error}`);
             continue;
           }
-          const updated = mergeGroup(data.groups[r.g.key], r.scraped);
+          const group = data.groups[r.g.key];
+          if (!group) continue; // group removed while we were fetching
+          const updated = mergeGroup(group, r.scraped);
           summary.push(`${name}: ${r.scraped.fixtures.length} fixtures (${updated} updated), ${r.scraped.standings.length} standings rows`);
           succeeded++;
         }
@@ -103,7 +108,7 @@ function runFetch(reason = 'manual', keys) {
 async function staleTournaments() {
   const doc = await store.read();
   const limit = config.staleAfterDays * 24 * 60 * 60 * 1000;
-  return config.tournaments
+  return doc.catalog.tournaments
     .filter((t) => {
       const last = doc.tournaments[t.key].lastFetchAt;
       return !last || Date.now() - new Date(last).getTime() > limit;

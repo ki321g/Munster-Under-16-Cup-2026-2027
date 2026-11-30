@@ -1,0 +1,48 @@
+<%- include('../partials/head') %>
+
+<div class="group-head">
+  <div>
+    <p class="eyebrow">Admin</p>
+    <h1>Tournaments</h1>
+  </div>
+  <% if (canAdd) { %><a class="button" href="/admin/tournaments/new">+ Add tournament</a><% } %>
+</div>
+
+<section class="panel">
+  <ul class="t-admin-list">
+    <% list.forEach(function (t) { %>
+      <li class="t-admin-row">
+        <div>
+          <div class="t-admin-name">
+            <%= t.title %>
+            <% if (t.key === defaultKey) { %><span class="badge badge-on">opens first</span><% } %>
+          </div>
+          <div class="t-admin-meta">
+            /<%= t.key %> &middot; <%= t.groups.length %> <%= t.groups.length === 1 ? 'group' : 'groups' %>
+            &middot; <%= t.fixtures %> fixtures &middot; last fetch <%= h.formatDateTime(t.lastFetchAt) %>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="button small" href="/admin/<%= t.key %>">Fixtures &amp; results</a>
+          <a class="button small ghost" href="/admin/tournaments/<%= t.key %>/edit">Edit</a>
+          <% if (t.key !== defaultKey) { %>
+            <form method="post" action="/admin/tournaments/<%= t.key %>/default" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="button small ghost" type="submit">Open first</button>
+            </form>
+          <% } %>
+          <% if (list.length > 1) { %>
+            <form method="post" action="/admin/tournaments/<%= t.key %>/remove" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="button small ghost" type="submit" data-confirm="Remove &quot;<%= t.title %>&quot; from the site? Visitors will no longer see it. Its fixtures and results are kept and come back if you add it again with the same address key.">Remove</button>
+            </form>
+          <% } %>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+
+<p class="hint">This list is stored with the fixtures and results, so updating the site's code does not change it. The file competition.json only supplies the starting list for a brand-new, empty site.</p>
+
+<%- include('../partials/foot') %>

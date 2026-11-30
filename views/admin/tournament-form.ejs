@@ -1,0 +1,64 @@
+<%- include('../partials/head') %>
+<h2><%= title %></h2>
+<% errors.forEach(function (e) { %><p class="flash flash-error" role="alert"><%= e %></p><% }) %>
+
+<form method="post" action="<%= isNew ? '/admin/tournaments' : '/admin/tournaments/' + tournament.key %>" class="form wide">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+  <div class="form-row">
+    <label>Title
+      <input type="text" name="title" value="<%= tournament.title %>" maxlength="80" required placeholder="Munster U14 Cup">
+    </label>
+    <label>Short name (menu)
+      <input type="text" name="label" value="<%= tournament.label === tournament.title ? '' : tournament.label %>" maxlength="30" placeholder="U14 Cup">
+    </label>
+  </div>
+
+  <% if (isNew) { %>
+    <label>Address key
+      <input type="text" name="key" value="<%= tournament.key %>" maxlength="20" required pattern="[a-z][a-z0-9\-]{0,19}" placeholder="u14" autocapitalize="none" spellcheck="false">
+    </label>
+    <p class="hint">Becomes the page address: <strong>u14</strong> gives <strong>/u14</strong>. Lower-case letters, digits and dashes. It cannot be changed later.</p>
+    <label class="check">
+      <input type="checkbox" name="showKnockout"<%= tournament.showKnockout ? ' checked' : '' %>>
+      Show the Knockout tab on the public page (can be switched later)
+    </label>
+  <% } else { %>
+    <p class="hint">Page address: <strong>/<%= tournament.key %></strong> (cannot be changed).</p>
+    <label>Group opened first
+      <select name="defaultGroup">
+        <% tournament.groups.forEach(function (g) { %>
+          <option value="<%= g.key %>"<%= g.key === tournament.defaultGroup ? ' selected' : '' %>><%= g.label %></option>
+        <% }) %>
+      </select>
+    </label>
+  <% } %>
+
+  <fieldset class="fieldset">
+    <legend>Groups</legend>
+    <div class="group-rows">
+      <% var blank = { key: '', label: '', url: '' };
+         var blanks = isNew && !tournament.groups.length ? 8 : 4;
+         var rows = tournament.groups.slice();
+         for (var i = 0; i < blanks; i++) rows.push(blank);
+         rows.forEach(function (g, i) { %>
+        <div class="group-row">
+          <input type="hidden" name="gkey" value="<%= g.key %>">
+          <input type="text" name="glabel" value="<%= g.label %>" maxlength="40" placeholder="Group <%= i + 1 %>" aria-label="Group <%= i + 1 %> name">
+          <input type="url" name="gurl" value="<%= g.url %>" maxlength="300" placeholder="https://munsterrugby.sportlomo.com/league/000000/" aria-label="Group <%= i + 1 %> page address">
+        </div>
+      <% }) %>
+    </div>
+    <p class="hint">
+      One row per group: the tab name and the address of its league page (https, on <%= sourceHosts.join(' or ') %>).
+      Blank rows are ignored. Need more rows? Save, then edit again.
+      <% if (!isNew) { %>Clearing a row removes that group together with its stored fixtures and standings.<% } %>
+    </p>
+  </fieldset>
+
+  <div class="actions">
+    <button class="button" type="submit"><%= isNew ? 'Add tournament and fetch fixtures' : 'Save tournament' %></button>
+    <a class="button ghost" href="/admin/tournaments">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/foot') %>

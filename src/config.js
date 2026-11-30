@@ -47,6 +47,11 @@ if (!/^[a-z_][a-z0-9_]{0,62}$/.test(supabaseTable)) {
 
 const competition = require('./competition');
 
+const sourceHosts = (process.env.SOURCE_HOSTS || 'sportlomo.com')
+  .split(',')
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
+
 module.exports = {
   isProd,
   supabaseUrl,
@@ -66,11 +71,14 @@ module.exports = {
   cronSchedule: '0 21 * * 0', // Sundays 21:00
   cronTimezone: 'Europe/Dublin',
   staleAfterDays: 8,
-  // Competition settings come from competition.json in the project root (see src/competition.js).
+  // Site name etc. come from competition.json in the project root (see src/competition.js).
   site: competition.site,
-  tournaments: competition.tournaments, // each: { key, title, label, groups, defaultGroup, showKnockoutDefault }
-  tournamentByKey: Object.fromEntries(competition.tournaments.map((t) => [t.key, t])),
-  defaultTournament: competition.defaultTournament,
+  // Starting tournament list, used only while the data store has none. The live list is in the
+  // store (doc.catalog) and is managed from the admin area.
+  seed: competition.seed,
+  // Sites the server may fetch group pages from, for addresses typed into the admin area.
+  // A host matches when it equals an entry or is a sub-domain of it.
+  sourceHosts,
   // Supabase table holding the data. Give each site its own table when several share one Supabase project.
   supabaseTable,
 };

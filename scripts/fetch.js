@@ -3,12 +3,13 @@
 // Test the scraper:  npm run fetch            (dry run - prints what was parsed for every tournament)
 //                    npm run fetch -- --save  (also merges into the data store)
 
-const config = require('../src/config');
+const store = require('../src/store');
 const { fetchLeaguePage } = require('../src/scraper');
 
 async function dryRun() {
   let failed = false;
-  for (const t of config.tournaments) {
+  const { catalog } = await store.read();
+  for (const t of catalog.tournaments) {
     console.log(`\n##### ${t.title} (${t.key})`);
     for (const g of t.groups) {
       console.log(`\n=== ${g.label}  ${g.url}`);
@@ -39,7 +40,6 @@ async function dryRun() {
 
 async function save() {
   const { runFetch } = require('../src/fetchJob');
-  const store = require('../src/store');
   try {
     const result = await runFetch('cli');
     console.log(`Saved to ${store.name}`);

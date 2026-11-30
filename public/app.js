@@ -64,6 +64,20 @@
     }
   });
 
+  // Tournament menu: close on a click elsewhere or on Escape.
+  var picker = document.querySelector('.tpicker');
+  if (picker) {
+    document.addEventListener('click', function (e) {
+      if (picker.open && !picker.contains(e.target)) picker.open = false;
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && picker.open) {
+        picker.open = false;
+        picker.querySelector('summary').focus();
+      }
+    });
+  }
+
   // Confirm destructive admin actions.
   document.querySelectorAll('[data-confirm]').forEach(function (btn) {
     btn.addEventListener('click', function (e) {

@@ -3,6 +3,7 @@
 // Admin area.
 //   /admin/login, /admin/logout
 //   /admin                     -> redirects to the default tournament
+//   /admin/tournaments         -> the list of tournaments on the site (add, edit, remove, default)
 //   /admin/<tournament>/...    -> everything for one tournament (fixtures, standings, knockout, fetch)
 
 const crypto = require('crypto');
@@ -14,6 +15,7 @@ const sec = require('../security');
 const { runFetch } = require('../fetchJob');
 const { clean } = require('../scraper');
 const { defaultKnockout, resolveKnockout, sourceOptions, findMatch } = require('../knockout');
+const { checkTournament, MAX_TOURNAMENTS } = require('../tournaments');
 
 const router = express.Router();
 
@@ -61,28 +63,192 @@ router.post('/logout', (req, res) => {
 
 router.use(sec.requireAdmin);
 
-router.get('/', (req, res) => res.redirect(`/admin/${config.defaultTournament}`));
+/** Tournament menu in the header: every tournament plus the "Manage tournaments" link. */
+function setNav(req, res, activeKey) {
+  res.locals.tournamentNav = req.doc.catalog.tournaments.map((x) => ({
+    label: x.label,
+    title: x.title,
+    href: `/admin/${x.key}`,
+    active: x.key === activeKey,
+  }));
+  res.locals.tournamentManage = { href: '/admin/tournaments', active: activeKey === null };
+}
+
+// Every admin page shows the tournament menu, so the store is read once per request and reused.
+router.use(async (req, res, next) => {
+  req.doc = await store.read();
+  setNav(req, res, '');
+  next();
+});
+
+router.get('/', (req, res) => res.redirect(`/admin/${req.doc.catalog.defaultTournament}`));
+
+// ---------- tournament list (add, edit, remove, default) ----------
+
+const allowHost = (host) => config.sourceHosts.some((h) => host === h || host.endsWith(`.${h}`));
+
+function readTournamentForm(body, existing) {
+  const col = (name) => [].concat(body[name] || []);
+  const labels = col('glabel');
+  const urls = col('gurl');
+  const keys = col('gkey').map((k) => clean(k));
+  const used = new Set(keys.filter(Boolean));
+  let n = 0;
+  const nextKey = () => {
+    do { n++; } while (used.has(`g${n}`));
+    used.add(`g${n}`);
+    return `g${n}`;
+  };
+
+  const groups = [];
+  urls.slice(0, 60).forEach((rawUrl, i) => {
+    const url = clean(rawUrl);
+    const label = clean(labels[i]);
+    if (!url && !label) return; // blank row
+    groups.push({ key: keys[i] || nextKey(), label: label || `Group ${groups.length + 1}`, url });
+  });
+
+  const wanted = clean(body.defaultGroup);
+  const has = (key) => groups.some((g) => g.key === key);
+  const defaultGroup = has(wanted) ? wanted : existing && has(existing.defaultGroup) ? existing.defaultGroup : '';
+
+  return checkTournament({
+    key: existing ? existing.key : clean(body.key).toLowerCase(),
+    title: body.title,
+    label: body.label,
+    defaultGroup,
+    showKnockout: existing ? existing.showKnockout : body.showKnockout === 'on',
+    groups,
+  }, { allowHost });
+}
+
+function renderTournamentForm(req, res, tournament, isNew, errors) {
+  setNav(req, res, null);
+  res.status(errors.length ? 400 : 200).render('admin/tournament-form', {
+    title: isNew ? 'Add tournament' : `Edit ${tournament.title || 'tournament'}`,
+    tournament,
+    isNew,
+    errors,
+    sourceHosts: config.sourceHosts,
+  });
+}
+
+router.get('/tournaments', (req, res) => {
+  setNav(req, res, null);
+  const { catalog, tournaments: stored } = req.doc;
+  res.render('admin/tournaments', {
+    title: 'Tournaments',
+    defaultKey: catalog.defaultTournament,
+    list: catalog.tournaments.map((x) => ({
+      ...x,
+      fixtures: x.groups.reduce((sum, g) => sum + stored[x.key].groups[g.key].fixtures.length, 0),
+      lastFetchAt: stored[x.key].lastFetchAt,
+    })),
+    canAdd: catalog.tournaments.length < MAX_TOURNAMENTS,
+  });
+});
+
+router.get('/tournaments/new', (req, res) => {
+  renderTournamentForm(req, res, { key: '', title: '', label: '', defaultGroup: '', showKnockout: false, groups: [] }, true, []);
+});
+
+router.post('/tournaments', async (req, res) => {
+  const { value, errors } = readTournamentForm(req.body, null);
+  if (!errors.length && store.findTournament(req.doc, value.key)) errors.push(`Address key "${value.key}" is already used by another tournament.`);
+  if (errors.length) return renderTournamentForm(req, res, value, true, errors);
+
+  const outcome = await store.update((doc) => {
+    if (store.findTournament(doc, value.key)) return 'exists';
+    if (doc.catalog.tournaments.length >= MAX_TOURNAMENTS) return 'full';
+    doc.catalog.tournaments.push(value);
+    return 'ok';
+  });
+  if (outcome === 'exists') return renderTournamentForm(req, res, value, true, [`Address key "${value.key}" is already used by another tournament.`]);
+  if (outcome === 'full') return renderTournamentForm(req, res, value, true, [`At most ${MAX_TOURNAMENTS} tournaments.`]);
+
+  // Fill it straight away so the new pages are not empty.
+  try {
+    const result = await runFetch('admin', [value.key]);
+    if (result.ok) flash(req, 'ok', `Added ${value.title}. ${result.summary.join(' | ')}`);
+    else flash(req, 'error', `Added ${value.title}, but the first fetch had problems: ${result.errors.join('; ')}`);
+  } catch (err) {
+    flash(req, 'error', `Added ${value.title}, but the first fetch failed: ${err.message}`);
+  }
+  res.redirect(`/admin/${value.key}`);
+});
+
+router.get('/tournaments/:key/edit', (req, res) => {
+  const tournament = store.findTournament(req.doc, req.params.key);
+  if (!tournament) return notFound(res, 'Tournament');
+  renderTournamentForm(req, res, tournament, false, []);
+});
+
+router.post('/tournaments/:key', async (req, res) => {
+  const existing = store.findTournament(req.doc, req.params.key);
+  if (!existing) return notFound(res, 'Tournament');
+  const { value, errors } = readTournamentForm(req.body, existing);
+  if (errors.length) return renderTournamentForm(req, res, value, false, errors);
+
+  const saved = await store.update((doc) => {
+    const index = doc.catalog.tournaments.findIndex((x) => x.key === value.key);
+    if (index < 0) return false;
+    doc.catalog.tournaments[index] = value;
+    // Groups taken off the list lose their stored fixtures and standings.
+    const data = doc.tournaments[value.key];
+    const keep = new Set(value.groups.map((g) => g.key));
+    for (const key of Object.keys((data && data.groups) || {})) {
+      if (!keep.has(key)) delete data.groups[key];
+    }
+    return true;
+  });
+  if (!saved) return notFound(res, 'Tournament');
+  flash(req, 'ok', `Saved ${value.title}. Use "Fetch results now" to load any new or changed groups.`);
+  res.redirect(`/admin/${value.key}`);
+});
+
+router.post('/tournaments/:key/default', async (req, res) => {
+  const found = await store.update((doc) => {
+    const tournament = store.findTournament(doc, req.params.key);
+    if (tournament) doc.catalog.defaultTournament = tournament.key;
+    return tournament;
+  });
+  if (!found) return notFound(res, 'Tournament');
+  flash(req, 'ok', `${found.title} is now the tournament the admin area opens first.`);
+  res.redirect('/admin/tournaments');
+});
+
+router.post('/tournaments/:key/remove', async (req, res) => {
+  const outcome = await store.update((doc) => {
+    const tournament = store.findTournament(doc, req.params.key);
+    if (!tournament) return { status: 'missing' };
+    if (doc.catalog.tournaments.length === 1) return { status: 'last' };
+    doc.catalog.tournaments = doc.catalog.tournaments.filter((x) => x.key !== tournament.key);
+    if (doc.catalog.defaultTournament === tournament.key) doc.catalog.defaultTournament = doc.catalog.tournaments[0].key;
+    return { status: 'ok', title: tournament.title, key: tournament.key };
+  });
+  if (outcome.status === 'missing') return notFound(res, 'Tournament');
+  if (outcome.status === 'last') flash(req, 'error', 'The site needs at least one tournament. Add another before removing this one.');
+  else flash(req, 'ok', `Removed ${outcome.title} from the site. Its fixtures and results are kept: add a tournament with the address key "${outcome.key}" to bring them back.`);
+  res.redirect('/admin/tournaments');
+});
 
 // ---------- one tournament ----------
 
 const t = express.Router({ mergeParams: true });
 
 router.use('/:tkey', (req, res, next) => {
-  const tournament = config.tournamentByKey[req.params.tkey];
+  const tournament = store.findTournament(req.doc, req.params.tkey);
   if (!tournament) return notFound(res, 'Tournament');
   req.t = tournament;
   req.base = `/admin/${tournament.key}`;
   res.locals.adminBase = req.base;
   res.locals.tournament = tournament;
-  res.locals.tournamentNav = config.tournaments.length < 2 ? [] : config.tournaments.map((x) => ({
-    label: x.label,
-    href: `/admin/${x.key}`,
-    active: x.key === tournament.key,
-  }));
+  setNav(req, res, tournament.key);
   next();
 }, t);
 
-const read = (req) => store.readTournament(req.t.key);
+// Data of the tournament being worked on, as read at the start of this request.
+const read = (req) => req.doc.tournaments[req.t.key];
 const update = (req, fn) => store.updateTournament(req.t.key, fn);
 
 // ---------- dashboard ----------

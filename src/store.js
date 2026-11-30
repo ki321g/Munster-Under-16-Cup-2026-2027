@@ -13,8 +13,12 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 const { defaultKnockout } = require('./knockout');
+const { readCatalog } = require('./tournaments');
 
-// Document shape: { version: 2, tournaments: { <tournamentKey>: tournamentData } }
+// Document shape: { version: 2, catalog, tournaments: { <tournamentKey>: tournamentData } }
+// catalog:         { defaultTournament, tournaments: [{ key, title, label, defaultGroup, showKnockout, groups }] }
+//                  the list of tournaments shown on the site, managed from the admin area.
+//                  Seeded from competition.json while none is stored.
 // tournamentData:  { lastFetchAt, lastFetchAttemptAt, lastFetchError, groups, knockout, settings }
 
 function emptyTournament(t) {
@@ -25,7 +29,7 @@ function emptyTournament(t) {
   return {
     lastFetchAt: null, lastFetchAttemptAt: null, lastFetchError: null, groups,
     knockout: defaultKnockout(t),
-    settings: { showKnockout: t.showKnockoutDefault },
+    settings: { showKnockout: t.showKnockout },
   };
 }
 
@@ -37,7 +41,7 @@ function normaliseTournament(t, stored) {
     ...stored,
     groups: { ...data.groups, ...(stored.groups || {}) },
     knockout: stored.knockout && Array.isArray(stored.knockout.rounds) ? stored.knockout : defaultKnockout(t),
-    // Until an admin flips the switch, the default from competition.json applies.
+    // Until an admin flips the switch, the tournament's own default applies.
     settings: { ...data.settings, ...(stored.settings || {}) },
   };
 }
@@ -48,22 +52,28 @@ function emptyData() {
 
 function normalise(stored) {
   const source = stored && typeof stored === 'object' ? stored : {};
+  const catalog = readCatalog(source.catalog, config.seed);
   let saved = source.tournaments;
   if (!saved && source.groups) {
     // Document from before multi-tournament support: it belongs to the tournament whose groups it
     // holds (or the default tournament). It is rewritten in the new shape on the next save.
-    const owner = config.tournaments.find((t) => t.groups.every((g) => source.groups[g.key]))
-      || config.tournamentByKey[config.defaultTournament];
+    const owner = catalog.tournaments.find((t) => t.groups.every((g) => source.groups[g.key]))
+      || catalog.tournaments.find((t) => t.key === catalog.defaultTournament);
     saved = { [owner.key]: source };
   }
   saved = saved || {};
   const tournaments = {};
-  for (const t of config.tournaments) tournaments[t.key] = normaliseTournament(t, saved[t.key]);
-  // Keep data of tournaments no longer listed in competition.json, so re-adding one brings it back.
+  for (const t of catalog.tournaments) tournaments[t.key] = normaliseTournament(t, saved[t.key]);
+  // Keep data of tournaments removed from the list, so adding one back with the same key restores it.
   for (const key of Object.keys(saved)) {
     if (!tournaments[key]) tournaments[key] = saved[key];
   }
-  return { version: 2, tournaments };
+  return { version: 2, catalog, tournaments };
+}
+
+/** Definition of one tournament from the stored list, or null. */
+function findTournament(doc, key) {
+  return doc.catalog.tournaments.find((t) => t.key === key) || null;
 }
 
 function findFixture(data, id) {
@@ -211,8 +221,12 @@ module.exports = {
   read: () => backend.read(),
   update: (fn) => backend.update(fn),
   // Convenience for code that works on one tournament: fn receives that tournament's data.
-  readTournament: async (key) => (await backend.read()).tournaments[key],
-  updateTournament: (key, fn) => backend.update((doc) => fn(doc.tournaments[key])),
+  updateTournament: (key, fn) => backend.update((doc) => {
+    const tournament = findTournament(doc, key);
+    if (!tournament) throw new StoreError('That tournament no longer exists.', 'NO_TOURNAMENT');
+    return fn(doc.tournaments[key], tournament, doc);
+  }),
+  findTournament,
   close: () => backend.close(),
   findFixture,
 };

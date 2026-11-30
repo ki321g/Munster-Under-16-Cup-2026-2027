@@ -1,17 +1,17 @@
 'use strict';
 
-// Loads and checks competition.json: the site name and the list of tournaments shown on the site.
+// Loads and checks competition.json: the site name, plus the STARTING list of tournaments.
+// The tournament list is copied into the data store the first time the site runs with none stored;
+// after that it is managed from the admin area (Tournaments) and this file's list is no longer read.
 // Any mistake stops the app at start-up with a plain message instead of failing later in odd ways.
 
 const fs = require('fs');
 const path = require('path');
+const { checkTournament } = require('./tournaments');
 
 const file = process.env.COMPETITION_FILE || path.join(__dirname, '..', 'competition.json');
 // Static require by default so serverless bundlers include the file. COMPETITION_FILE is for tests.
 const raw = process.env.COMPETITION_FILE ? JSON.parse(fs.readFileSync(file, 'utf8')) : require('../competition.json');
-
-// Tournament keys become web addresses (/u16), so they must not clash with the app's own pages.
-const RESERVED = new Set(['admin', 'cron', 'healthz', 'login', 'logout', 'api', 'static', 'public', 'assets']);
 
 function fail(message) {
   console.error(`competition.json: ${message}`);
@@ -38,21 +38,6 @@ function httpsUrl(value, name) {
   return url;
 }
 
-function parseGroups(list, where) {
-  if (!Array.isArray(list) || list.length === 0) fail(`${where}.groups must be a list with at least one group.`);
-  const seen = new Set();
-  return list.map((g, i) => {
-    const at = `${where}.groups[${i}]`;
-    if (!g || typeof g !== 'object') fail(`${at} must be an object with key, label and url.`);
-    const key = text(g.key, `${at}.key`);
-    if (!/^[a-z][a-z0-9]{0,19}$/.test(key)) fail(`${at}.key "${key}" must be lower-case letters/digits, starting with a letter (e.g. "g1").`);
-    if (key === 'ko') fail(`${at}.key cannot be "ko" (reserved for the knockout tab).`);
-    if (seen.has(key)) fail(`${at}.key "${key}" is used twice in this tournament. Keys must be unique.`);
-    seen.add(key);
-    return { key, label: text(g.label, `${at}.label`), url: httpsUrl(g.url, `${at}.url`) };
-  });
-}
-
 // Older single-tournament files (title/groups at the top level) still work.
 let list = raw.tournaments;
 let siteRaw = raw.site || {};
@@ -64,29 +49,11 @@ if (!Array.isArray(list) || list.length === 0) fail('"tournaments" must be a lis
 
 const keys = new Set();
 const tournaments = list.map((t, i) => {
-  const where = `tournaments[${i}]`;
-  if (!t || typeof t !== 'object') fail(`${where} must be an object with key, title and groups.`);
-  const key = text(t.key, `${where}.key`);
-  if (!/^[a-z][a-z0-9-]{0,19}$/.test(key)) fail(`${where}.key "${key}" must be lower-case letters, digits or dashes, starting with a letter (e.g. "u16").`);
-  if (RESERVED.has(key)) fail(`${where}.key "${key}" is reserved by the app. Pick another.`);
-  if (keys.has(key)) fail(`${where}.key "${key}" is used twice. Tournament keys must be unique.`);
-  keys.add(key);
-
-  const title = text(t.title, `${where}.title`);
-  const groups = parseGroups(t.groups, where);
-  const groupKeys = groups.map((g) => g.key);
-  const defaultGroup = t.defaultGroup === undefined || t.defaultGroup === '' ? groupKeys[0] : text(t.defaultGroup, `${where}.defaultGroup`);
-  if (!groupKeys.includes(defaultGroup)) fail(`${where}.defaultGroup is "${defaultGroup}" but no group has that key. Use one of: ${groupKeys.join(', ')}.`);
-
-  return {
-    key,
-    title,
-    label: text(t.label, `${where}.label`, title), // short name used in the tournament switcher
-    groups,
-    defaultGroup,
-    // Whether the knockout tab is shown until an admin uses the switch in the admin page.
-    showKnockoutDefault: t.showKnockout !== false,
-  };
+  const { value, errors } = checkTournament(t);
+  if (errors.length) fail(`tournaments[${i}]: ${errors[0]}`);
+  if (keys.has(value.key)) fail(`tournaments[${i}].key "${value.key}" is used twice. Tournament keys must be unique.`);
+  keys.add(value.key);
+  return value;
 });
 
 const defaultTournament = raw.defaultTournament === undefined || raw.defaultTournament === '' ? tournaments[0].key : text(raw.defaultTournament, 'defaultTournament');
@@ -102,6 +69,6 @@ module.exports = {
     sourceName: text(siteRaw.sourceName, 'site.sourceName', ''),
     sourceUrl: siteRaw.sourceUrl ? httpsUrl(siteRaw.sourceUrl, 'site.sourceUrl') : '',
   },
-  tournaments,
-  defaultTournament,
+  // Starting list only: see the note at the top of this file.
+  seed: { defaultTournament, tournaments },
 };

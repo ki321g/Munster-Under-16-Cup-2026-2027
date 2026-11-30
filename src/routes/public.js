@@ -10,13 +10,15 @@ const { resolveKnockout } = require('../knockout');
 
 const router = express.Router();
 
-/** Links for the tournament switcher in the header (empty when the site has one tournament). */
-function tournamentNav(activeKey) {
-  if (config.tournaments.length < 2) return [];
-  return config.tournaments.map((t) => ({ label: t.label, href: `/${t.key}`, active: t.key === activeKey }));
+/** Entries for the tournament menu in the header (empty when the site has one tournament). */
+function tournamentNav(doc, activeKey) {
+  const list = doc.catalog.tournaments;
+  if (list.length < 2) return [];
+  return list.map((t) => ({ label: t.label, title: t.title, href: `/${t.key}`, active: t.key === activeKey }));
 }
 
-function renderTournament(res, t, data) {
+function renderTournament(res, doc, t) {
+  const data = doc.tournaments[t.key];
   const groups = t.groups.map((g) => {
     const group = data.groups[g.key];
     const visible = group.fixtures.filter((f) => !f.hidden).sort(h.byDateAsc);
@@ -35,7 +37,7 @@ function renderTournament(res, t, data) {
   res.render('index', {
     title: t.title,
     tournament: t,
-    tournamentNav: tournamentNav(t.key),
+    tournamentNav: tournamentNav(doc, t.key),
     defaultTab: t.defaultGroup,
     groups,
     knockout: data.settings.showKnockout ? resolveKnockout(t, data, h.isResult) : null,
@@ -67,14 +69,26 @@ router.get('/cron/fetch', async (req, res) => {
   }
 });
 
+// Browser tab icon, drawn from the site badge in competition.json.
+const XML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
+router.get('/favicon.svg', (req, res) => {
+  const badge = config.site.badge.replace(/[&<>"']/g, (c) => XML_ESCAPES[c]);
+  const size = [0, 40, 30, 24, 19][config.site.badge.length] || 19;
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.type('image/svg+xml').send(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    + '<rect width="64" height="64" rx="14" fill="#c8102e"/>'
+    + `<text x="32" y="33" font-family="Segoe UI,Arial,Helvetica,sans-serif" font-size="${size}" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="central">${badge}</text>`
+    + '</svg>',
+  );
+});
+
 // Home: with one tournament show it directly; with several show a list to choose from.
 router.get('/', async (req, res) => {
   const doc = await store.read();
-  if (config.tournaments.length === 1) {
-    const t = config.tournaments[0];
-    return renderTournament(res, t, doc.tournaments[t.key]);
-  }
-  const cards = config.tournaments.map((t) => {
+  const list = doc.catalog.tournaments;
+  if (list.length === 1) return renderTournament(res, doc, list[0]);
+  const cards = list.map((t) => {
     const data = doc.tournaments[t.key];
     const fixtures = t.groups.flatMap((g) => data.groups[g.key].fixtures.filter((f) => !f.hidden));
     const teams = t.groups.reduce((n, g) => n + data.groups[g.key].standings.length, 0);
@@ -90,14 +104,15 @@ router.get('/', async (req, res) => {
       nextDate: next ? next.date : '',
     };
   });
-  res.render('home', { title: config.site.title, tournamentNav: tournamentNav(''), cards });
+  res.render('home', { title: config.site.title, tournamentNav: tournamentNav(doc, ''), cards });
 });
 
 // One tournament: /u16, /u14 ...
 router.get('/:tkey', async (req, res, next) => {
-  const t = config.tournamentByKey[req.params.tkey];
+  const doc = await store.read();
+  const t = store.findTournament(doc, req.params.tkey);
   if (!t) return next(); // not a tournament: falls through to the 404 page
-  renderTournament(res, t, await store.readTournament(t.key));
+  renderTournament(res, doc, t);
 });
 
 module.exports = router;

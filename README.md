@@ -71,7 +71,13 @@ The bcrypt hash contains `$` characters. If your platform or shell expands `$`, 
 
 ## Competition settings (competition.json)
 
-One site can show several tournaments. Everything that names them lives in [competition.json](competition.json). Edit it to add a tournament or reuse the site for another league. No code changes needed.
+One site can show several tournaments.
+
+**The tournament list lives in the data store and is managed in the admin area**: header menu → *Manage tournaments* (`/admin/tournaments`). There you can add a tournament (title, address key, one row per group with its league page address), edit it, remove it, and choose which one the admin area opens first. Updating the site's code never changes that list.
+
+[competition.json](competition.json) holds the site name/badge, plus the **starting** tournament list. The starting list is only used while the data store has no tournaments of its own (a brand-new site). After the first save it is ignored.
+
+Group page addresses typed into the admin area must be `https` and on an allowed source site: `sportlomo.com` and its sub-domains by default. Set `SOURCE_HOSTS` (comma-separated) to allow others.
 
 ```json
 {
@@ -99,7 +105,7 @@ One site can show several tournaments. Everything that names them lives in [comp
 }
 ```
 
-To add a tournament, add another `{ ... }` block to the `tournaments` list (separate blocks with a comma), then restart or redeploy.
+On a site that already has data, add tournaments in the admin area, not here.
 
 | Setting | Meaning |
 | --- | --- |
@@ -116,13 +122,14 @@ To add a tournament, add another `{ ... }` block to the `tournaments` list (sepa
 How it behaves:
 
 - **One tournament:** the home page `/` shows it directly.
-- **Several tournaments:** `/` lists them, each has its own address (`/u16`, `/u14`), and the header gets a switcher.
-- Admin works per tournament (`/admin/u16`, `/admin/u14`) with the same switcher. "Fetch results now" fetches the tournament you are on; the weekly scheduled fetch covers all of them.
+- **Several tournaments:** `/` lists them, each has its own address (`/u16`, `/u14`), and the header gets a drop-down menu.
+- Admin works per tournament (`/admin/u16`, `/admin/u14`) with the same menu. "Fetch results now" fetches the tournament you are on; the weekly scheduled fetch covers all of them.
 - Each tournament has its own fixtures, standings, locks, knockout bracket and knockout on/off switch.
 - Any number of groups works, including one. Mistakes in the file (duplicate keys, missing url, unknown default) stop the app at start-up with a message saying what to fix.
 - The scraper understands SportLoMo league pages (`.../league/<id>/`). Other websites would need a new scraper.
 - The default knockout bracket uses the first two groups (1st v 4th, 2nd v 3rd across groups). With one group it is semi-finals from the top four. Admin can change every pairing.
-- All tournaments are stored together in one record (one row of the Supabase table, or one `data.json`). Removing a tournament from the file hides it but keeps its data; adding it back restores it.
+- All tournaments are stored together in one record (one row of the Supabase table, or one `data.json`). Removing a tournament in the admin area hides it but keeps its data; adding one back with the same address key restores it.
+- The browser tab icon (`/favicon.svg`) is drawn from `site.badge`.
 - Older single-tournament files (with `title` and `groups` at the top level) still work.
 
 ## Storage
@@ -204,9 +211,10 @@ Score parsing: no results had been published when this was built, so the format 
 
 ```
 server.js              Express app, cron schedule, startup fetch
-competition.json       Site name and the list of tournaments with their groups (edit this to add one)
+competition.json       Site name, and the starting list of tournaments for a brand-new site
 src/config.js          Environment configuration
 src/competition.js     Loads and validates competition.json
+src/tournaments.js     Checks tournament definitions (file, data store, admin forms)
 src/knockout.js        Knockout bracket: defaults and team resolution
 src/scraper.js         Fetch + cheerio parsing
 src/fetchJob.js        Merge scraped data into the store (respects locks)

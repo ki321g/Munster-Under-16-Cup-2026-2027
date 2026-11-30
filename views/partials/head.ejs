@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1f3a">
   <title><%= title === site.title ? title : title + " | " + site.title %></title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -18,10 +19,19 @@
           <% if (site.tagline) { %><span class="brand-sub"><%= site.tagline %></span><% } %>
         </span>
       </a>
-      <% if (locals.tournamentNav && tournamentNav.length) { %>
-        <nav class="tournament-nav" aria-label="Tournaments">
-          <% tournamentNav.forEach(function (n) { %><a class="tnav<%= n.active ? ' active' : '' %>" href="<%= n.href %>"><%= n.label %></a><% }) %>
-        </nav>
+      <% var tnav = locals.tournamentNav || [];
+         var tmanage = locals.tournamentManage || null;
+         var tcurrent = tnav.filter(function (n) { return n.active; })[0];
+         if (tnav.length || tmanage) { %>
+        <details class="tpicker">
+          <summary aria-label="Choose tournament"><span class="tpicker-label"><%= tcurrent ? tcurrent.label : 'Tournaments' %></span></summary>
+          <nav class="tmenu" aria-label="Tournaments">
+            <% tnav.forEach(function (n) { %>
+              <a class="tmenu-item<%= n.active ? ' active' : '' %>" href="<%= n.href %>"<% if (n.active) { %> aria-current="page"<% } %>><%= n.title %></a>
+            <% }) %>
+            <% if (tmanage) { %><a class="tmenu-item tmenu-manage<%= tmanage.active ? ' active' : '' %>" href="<%= tmanage.href %>">Manage tournaments</a><% } %>
+          </nav>
+        </details>
       <% } %>
       <nav class="header-nav" aria-label="Account">
         <% if (isAdmin) { %>

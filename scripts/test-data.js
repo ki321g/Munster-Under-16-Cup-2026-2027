@@ -9,11 +9,10 @@
 //   npm run test-data -- clear [tournament]     remove every test mark, unlock, and re-fetch real data
 //   npm run test-data -- status [tournament]    show what is currently marked as test data
 //
-// [tournament] is a key from competition.json (e.g. u16). Left out, the default tournament is used.
+// [tournament] is a tournament's address key (e.g. u16). Left out, the default tournament is used.
 // Test fixtures carry the comment "TEST DATA" so visitors are not misled, and are locked
 // so the automatic fetch does not wipe them before you have finished looking.
 
-const config = require('../src/config');
 const store = require('../src/store');
 const h = require('../src/helpers');
 const { runFetch } = require('../src/fetchJob');
@@ -139,7 +138,7 @@ async function clear(t) {
 }
 
 async function status(t) {
-  const data = await store.readTournament(t.key);
+  const data = (await store.read()).tournaments[t.key];
   for (const g of t.groups) {
     const group = data.groups[g.key];
     const test = group.fixtures.filter((f) => f.testData);
@@ -152,18 +151,21 @@ async function status(t) {
 const actions = { add, clear, status };
 const args = process.argv.slice(3);
 const everything = args.includes('all');
-const key = args.find((a) => a !== 'all') || config.defaultTournament;
 const action = actions[process.argv[2]];
-const tournament = config.tournamentByKey[key];
 
-if (!action || !tournament) {
-  if (action && !tournament) console.error(`Unknown tournament "${key}". Known: ${config.tournaments.map((t) => t.key).join(', ')}`);
-  console.error('Usage: npm run test-data -- add [all] [tournament] | clear [tournament] | status [tournament]');
-  process.exit(1);
-}
-
-console.log(`Tournament: ${tournament.title} (${tournament.key})`);
-action(tournament, everything)
+(async () => {
+  const doc = await store.read();
+  const key = args.find((a) => a !== 'all') || doc.catalog.defaultTournament;
+  const tournament = store.findTournament(doc, key);
+  if (!action || !tournament) {
+    if (action) console.error(`Unknown tournament "${key}". Known: ${doc.catalog.tournaments.map((t) => t.key).join(', ')}`);
+    console.error('Usage: npm run test-data -- add [all] [tournament] | clear [tournament] | status [tournament]');
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`Tournament: ${tournament.title} (${tournament.key})`);
+  await action(tournament, everything);
+})()
   .catch((err) => {
     console.error(`FAILED: ${err.message}`);
     process.exitCode = 1;
