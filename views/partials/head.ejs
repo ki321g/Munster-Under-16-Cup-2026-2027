@@ -18,6 +18,11 @@
           <% if (site.tagline) { %><span class="brand-sub"><%= site.tagline %></span><% } %>
         </span>
       </a>
+      <% if (locals.tournamentNav && tournamentNav.length) { %>
+        <nav class="tournament-nav" aria-label="Tournaments">
+          <% tournamentNav.forEach(function (n) { %><a class="tnav<%= n.active ? ' active' : '' %>" href="<%= n.href %>"><%= n.label %></a><% }) %>
+        </nav>
+      <% } %>
       <nav class="header-nav" aria-label="Account">
         <% if (isAdmin) { %>
           <a class="nav-button" href="/admin">Admin</a>
@@ -35,7 +40,7 @@
     <div class="tabbar">
       <div class="wrap tabs" role="tablist" aria-label="Groups">
         <% tabs.forEach(function (t) { %>
-          <a class="tab<%= t.key === defaultGroup ? ' active' : '' %>" role="tab" href="#<%= t.key %>" data-tabset="groups" data-tab="<%= t.key %>"><%= t.label %></a>
+          <a class="tab<%= t.key === locals.defaultTab ? ' active' : '' %>" role="tab" href="#<%= t.key %>" data-tabset="groups" data-tab="<%= t.key %>"><%= t.label %></a>
         <% }) %>
       </div>
     </div>

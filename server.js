@@ -10,7 +10,7 @@ const config = require('./src/config');
 const store = require('./src/store');
 const helpers = require('./src/helpers');
 const sec = require('./src/security');
-const { runFetch, isStale } = require('./src/fetchJob');
+const { runFetch, staleTournaments } = require('./src/fetchJob');
 
 const app = express();
 
@@ -51,7 +51,6 @@ app.use((req, res, next) => {
   res.locals.isAdmin = Boolean(req.session && req.session.admin);
   res.locals.csrfToken = (req.session && req.session.csrf) || ''; // for the header log-out form
   res.locals.flash = null;
-  res.locals.defaultGroup = config.defaultGroup;
   res.locals.site = config.site;
   next();
 });
@@ -81,8 +80,8 @@ function start() {
     runFetch('cron').catch((err) => console.error('[fetch:cron]', err));
   }, { timezone: config.cronTimezone });
 
-  isStale()
-    .then((stale) => (stale ? runFetch('startup') : null))
+  staleTournaments()
+    .then((keys) => (keys.length ? runFetch('startup', keys) : null))
     .catch((err) => console.error('[fetch:startup]', err.message));
   });
 }

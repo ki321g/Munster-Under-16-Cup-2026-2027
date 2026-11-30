@@ -2,13 +2,14 @@
 
 // Temporary test results, for checking the site end to end.
 //
-//   npm run test-data -- add all same, but for EVERY group fixture, plus scores for the quarter-finals
-//                                 and one semi-final, so the knockout bracket can be seen filling in
-//   npm run test-data -- add     put made-up scores on the first 6 fixtures of each group
-//                                 and build matching standings (all marked and locked)
-//   npm run test-data -- clear   remove every test mark, unlock, and re-fetch real data
-//   npm run test-data -- status  show what is currently marked as test data
+//   npm run test-data -- add [tournament]       made-up scores on the first 6 fixtures of each group,
+//                                               with matching standings (all marked and locked)
+//   npm run test-data -- add all [tournament]   same for EVERY group fixture, plus scores for the early
+//                                               knockout rounds, so the bracket can be seen filling in
+//   npm run test-data -- clear [tournament]     remove every test mark, unlock, and re-fetch real data
+//   npm run test-data -- status [tournament]    show what is currently marked as test data
 //
+// [tournament] is a key from competition.json (e.g. u16). Left out, the default tournament is used.
 // Test fixtures carry the comment "TEST DATA" so visitors are not misled, and are locked
 // so the automatic fetch does not wipe them before you have finished looking.
 
@@ -20,7 +21,7 @@ const { runFetch } = require('../src/fetchJob');
 const SCORES = [[24, 17], [12, 12], [31, 7], [10, 15], [22, 19], [5, 28]];
 const LABEL = 'TEST DATA';
 const scoreFor = (i) => SCORES[i] || [((i * 7 + 10) % 31) + 3, ((i * 11 + 5) % 29) + 3];
-// Knockout test scores: all quarter-finals (one a draw settled by tiebreak) and the first semi-final.
+// Knockout test scores (only matches that exist in the bracket are used).
 const KNOCKOUT = { qf1: [21, 14], qf2: [10, 17], qf3: [28, 25], qf4: [12, 12, 'away'], sf1: [19, 16] };
 
 function buildStandings(group) {
@@ -43,10 +44,10 @@ function buildStandings(group) {
     .map((r, i) => ({ pos: i + 1, ...r }));
 }
 
-async function add(everything) {
-  const summary = await store.update((data) => {
+async function add(t, everything) {
+  const summary = await store.updateTournament(t.key, (data) => {
     const lines = [];
-    for (const g of config.groups) {
+    for (const g of t.groups) {
       const group = data.groups[g.key];
       const targets = [...group.fixtures]
         .filter((f) => !f.hidden && !f.manual && (!f.locked || f.testData))
@@ -73,12 +74,12 @@ async function add(everything) {
       let n = 0;
       for (const round of data.knockout.rounds) {
         for (const m of round.matches) {
-          const t = KNOCKOUT[m.id];
-          if (!t) continue;
+          const score = KNOCKOUT[m.id];
+          if (!score) continue;
           if (!m.testData) m.testOriginal = { homeScore: m.homeScore, awayScore: m.awayScore, winner: m.winner, comment: m.comment };
-          m.homeScore = t[0];
-          m.awayScore = t[1];
-          m.winner = t[2] || '';
+          m.homeScore = score[0];
+          m.awayScore = score[1];
+          m.winner = score[2] || '';
           m.comment = LABEL;
           m.testData = true;
           n++;
@@ -92,10 +93,10 @@ async function add(everything) {
   console.log(`Saved to ${store.name}`);
 }
 
-async function clear() {
-  const summary = await store.update((data) => {
+async function clear(t) {
+  const summary = await store.updateTournament(t.key, (data) => {
     const lines = [];
-    for (const g of config.groups) {
+    for (const g of t.groups) {
       const group = data.groups[g.key];
       let n = 0;
       for (const f of group.fixtures) {
@@ -130,16 +131,16 @@ async function clear() {
   });
   summary.forEach((l) => console.log(l));
   // Real fixtures and standings come back from the source.
-  const result = await runFetch('test-clear');
+  const result = await runFetch('test-clear', [t.key]);
   if (!result.ok) {
     console.error(`Re-fetch had problems: ${result.errors.join('; ')}`);
     process.exitCode = 1;
   }
 }
 
-async function status() {
-  const data = await store.read();
-  for (const g of config.groups) {
+async function status(t) {
+  const data = await store.readTournament(t.key);
+  for (const g of t.groups) {
     const group = data.groups[g.key];
     const test = group.fixtures.filter((f) => f.testData);
     console.log(`${g.label}: ${test.length} test fixtures, standings ${group.standingsTest ? 'TEST' : 'real'}`);
@@ -149,12 +150,20 @@ async function status() {
 }
 
 const actions = { add, clear, status };
+const args = process.argv.slice(3);
+const everything = args.includes('all');
+const key = args.find((a) => a !== 'all') || config.defaultTournament;
 const action = actions[process.argv[2]];
-if (!action) {
-  console.error('Usage: npm run test-data -- add [all] | clear | status');
+const tournament = config.tournamentByKey[key];
+
+if (!action || !tournament) {
+  if (action && !tournament) console.error(`Unknown tournament "${key}". Known: ${config.tournaments.map((t) => t.key).join(', ')}`);
+  console.error('Usage: npm run test-data -- add [all] [tournament] | clear [tournament] | status [tournament]');
   process.exit(1);
 }
-action(process.argv[3] === 'all')
+
+console.log(`Tournament: ${tournament.title} (${tournament.key})`);
+action(tournament, everything)
   .catch((err) => {
     console.error(`FAILED: ${err.message}`);
     process.exitCode = 1;

@@ -68,9 +68,9 @@ module.exports = {
   staleAfterDays: 8,
   // Competition settings come from competition.json in the project root (see src/competition.js).
   site: competition.site,
-  defaultGroup: competition.defaultGroup, // group tab shown first on the public and admin pages
-  groups: competition.groups,
-  showKnockoutDefault: competition.showKnockoutDefault,
+  tournaments: competition.tournaments, // each: { key, title, label, groups, defaultGroup, showKnockoutDefault }
+  tournamentByKey: Object.fromEntries(competition.tournaments.map((t) => [t.key, t])),
+  defaultTournament: competition.defaultTournament,
   // Supabase table holding the data. Give each site its own table when several share one Supabase project.
   supabaseTable,
 };

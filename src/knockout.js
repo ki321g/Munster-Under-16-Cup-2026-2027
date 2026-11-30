@@ -9,8 +9,7 @@
 //   ""       -> to be confirmed
 // Until a source can be resolved the page shows a placeholder such as "1st Group 1" or "Winner QF1".
 // The automatic fetch never touches this section; it is managed entirely from the admin page.
-
-const config = require('./config');
+// Every function takes the tournament (from competition.json) it works on.
 
 function match(id, label, short, homeSource, awaySource) {
   return {
@@ -23,8 +22,8 @@ function match(id, label, short, homeSource, awaySource) {
 }
 
 /** Default bracket: 1st v 4th and 2nd v 3rd across the two groups; group winners can only meet in the final. */
-function defaultKnockout() {
-  const [a, b] = config.groups.map((g) => g.key);
+function defaultKnockout(tournament) {
+  const [a, b] = tournament.groups.map((g) => g.key);
   if (!b) {
     // Single group: top four go straight to semi-finals.
     return {
@@ -97,11 +96,11 @@ function groupComplete(group, isResult) {
  * Turn stored sources into display names.
  * Returns rounds whose matches carry home/away = { name, known } and winnerSide ('home' | 'away' | '').
  */
-function resolveKnockout(data, isResult) {
-  const knockout = data.knockout || defaultKnockout();
+function resolveKnockout(tournament, data, isResult) {
+  const knockout = data.knockout || defaultKnockout(tournament);
   const byId = new Map(allMatches(knockout).map((m) => [m.id, m]));
-  const groupLabel = Object.fromEntries(config.groups.map((g) => [g.key, g.label]));
-  const complete = Object.fromEntries(config.groups.map((g) => [g.key, groupComplete(data.groups[g.key], isResult)]));
+  const groupLabel = Object.fromEntries(tournament.groups.map((g) => [g.key, g.label]));
+  const complete = Object.fromEntries(tournament.groups.map((g) => [g.key, groupComplete(data.groups[g.key], isResult)]));
   const TBC = { name: 'TBC', known: false };
 
   function winnerSide(m) {
@@ -147,9 +146,9 @@ function resolveKnockout(data, isResult) {
 }
 
 /** Choices for the admin "team comes from" dropdown of a given match. */
-function sourceOptions(knockout, matchId) {
+function sourceOptions(tournament, knockout, matchId) {
   const options = [{ value: '', label: 'To be confirmed' }];
-  for (const g of config.groups) {
+  for (const g of tournament.groups) {
     for (let pos = 1; pos <= 8; pos++) options.push({ value: `${g.key}:${pos}`, label: `${ordinal(pos)} ${g.label}` });
   }
   // Only winners of earlier rounds, so a match can never depend on itself.

@@ -2,7 +2,7 @@
 <h2><%= title %></h2>
 <% errors.forEach(function (e) { %><p class="flash flash-error" role="alert"><%= e %></p><% }) %>
 
-<form method="post" action="/admin/standings/<%= meta.key %>" class="form wide">
+<form method="post" action="<%= adminBase %>/standings/<%= meta.key %>" class="form wide">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="table-scroll">
     <table class="admin-table standings-edit">
@@ -28,7 +28,7 @@
   <p class="hint">Rows are ordered by Pos. Clear a team name to remove the row; use the blank rows to add teams. Saving locks this table so the automatic fetch will not overwrite it.</p>
   <div class="actions">
     <button class="button" type="submit">Save standings</button>
-    <a class="button ghost" href="/admin">Cancel</a>
+    <a class="button ghost" href="<%= adminBase %>">Cancel</a>
   </div>
 </form>
 <%- include('../partials/foot') %>

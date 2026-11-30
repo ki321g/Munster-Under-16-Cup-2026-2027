@@ -1,0 +1,26 @@
+<%- include('partials/head') %>
+
+<div class="group-head">
+  <div>
+    <p class="eyebrow">Tournaments</p>
+    <h1><%= site.title %></h1>
+  </div>
+</div>
+
+<div class="t-grid">
+  <% cards.forEach(function (c) { %>
+    <a class="t-card" href="/<%= c.key %>">
+      <span class="t-label"><%= c.label %></span>
+      <span class="t-title"><%= c.title %></span>
+      <span class="t-meta">
+        <%= c.groups %> <%= c.groups === 1 ? 'group' : 'groups' %>
+        <% if (c.teams) { %> · <%= c.teams %> teams<% } %>
+        <% if (c.total) { %> · <%= c.played %>/<%= c.total %> played<% } %>
+      </span>
+      <span class="t-next"><%= c.nextDate ? 'Next games: ' + h.formatDate(c.nextDate) : (c.total ? 'All games played' : 'No fixtures yet') %></span>
+      <span class="t-go">View fixtures &amp; standings &rarr;</span>
+    </a>
+  <% }) %>
+</div>
+
+<%- include('partials/foot') %>

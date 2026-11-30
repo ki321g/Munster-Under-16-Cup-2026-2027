@@ -2,7 +2,7 @@
 
 <section class="fetch-bar">
   <div class="fetch-info">
-    <p class="eyebrow">Admin</p>
+    <p class="eyebrow">Admin &middot; <%= tournament.title %></p>
     <p class="fetch-status">
       Last successful fetch: <strong><%= h.formatDateTime(lastFetchAt) %></strong>
       <span class="sep">·</span> Last attempt: <%= h.formatDateTime(lastFetchAttemptAt) %>
@@ -10,7 +10,7 @@
     <% if (lastFetchError) { %><p class="error-text">Last error: <%= lastFetchError %></p><% } %>
     <p class="hint">Automatic fetch runs every Sunday at 21:00 (Europe/Dublin). Locked items are never overwritten.</p>
   </div>
-  <form method="post" action="/admin/fetch">
+  <form method="post" action="<%= adminBase %>/fetch">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <button class="button" type="submit">Fetch results now</button>
   </form>
@@ -43,12 +43,12 @@
           <h2>Standings <% if (g.standingsLocked) { %><span class="badge badge-locked">locked</span><% } %></h2>
           <div class="actions">
             <% if (g.standingsLocked) { %>
-              <form method="post" action="/admin/standings/<%= g.key %>/unlock" class="inline">
+              <form method="post" action="<%= adminBase %>/standings/<%= g.key %>/unlock" class="inline">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="button small ghost" type="submit">Unlock</button>
               </form>
             <% } %>
-            <a class="button small" href="/admin/standings/<%= g.key %>">Edit</a>
+            <a class="button small" href="<%= adminBase %>/standings/<%= g.key %>">Edit</a>
           </div>
         </div>
         <% if (g.standings.length) { %>
@@ -76,7 +76,7 @@
       <section class="panel">
         <div class="panel-head">
           <h2>Fixtures <span class="pill"><%= g.fixtures.length %></span></h2>
-          <a class="button small" href="/admin/fixtures/new?group=<%= g.key %>">+ Add fixture</a>
+          <a class="button small" href="<%= adminBase %>/fixtures/new?group=<%= g.key %>">+ Add fixture</a>
         </div>
         <% if (!g.fixtures.length) { %>
           <p class="empty">No fixtures yet. Use "Fetch results now".</p>
@@ -105,12 +105,12 @@
                     <span class="mid time"><%= f.scoreText || 'No score' %></span>
                   <% } %>
                   <div class="actions">
-                    <a class="button small" href="/admin/fixtures/<%= f.id %>/edit">Edit</a>
+                    <a class="button small" href="<%= adminBase %>/fixtures/<%= f.id %>/edit">Edit</a>
                     <% var acts = [f.hidden ? ['restore', 'Restore'] : ['hide', 'Hide']];
                        if (f.locked && !f.manual) acts.push(['unlock', 'Unlock']);
                        if (f.manual) acts.push(['delete', 'Delete']);
                        acts.forEach(function (a) { %>
-                      <form method="post" action="/admin/fixtures/<%= f.id %>/<%= a[0] %>" class="inline">
+                      <form method="post" action="<%= adminBase %>/fixtures/<%= f.id %>/<%= a[0] %>" class="inline">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button class="button small ghost" type="submit"<% if (a[0] === 'delete') { %> data-confirm="Delete this fixture permanently?"<% } %>><%= a[1] %></button>
                       </form>
@@ -132,7 +132,7 @@
       <p class="eyebrow">Knockout stage</p>
       <h1>Quarter-finals, semi-finals &amp; final</h1>
     </div>
-    <form method="post" action="/admin/knockout/reset" class="inline">
+    <form method="post" action="<%= adminBase %>/knockout/reset" class="inline">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button class="button ghost" type="submit" data-confirm="Reset the whole knockout bracket to the default pairings? Scores, dates and venues entered here will be lost.">Reset bracket to default</button>
     </form>
@@ -143,7 +143,7 @@
       <span class="badge <%= showKnockout ? 'badge-on' : 'badge-hidden' %>"><%= showKnockout ? 'shown' : 'hidden' %></span>
       <p class="hint">When hidden, visitors do not see the Knockout tab. You can still set it up here.</p>
     </div>
-    <form method="post" action="/admin/settings/knockout" class="inline">
+    <form method="post" action="<%= adminBase %>/settings/knockout" class="inline">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="show" value="<%= showKnockout ? 'off' : 'on' %>">
       <button class="button<%= showKnockout ? ' ghost' : '' %>" type="submit"><%= showKnockout ? 'Hide from public page' : 'Show on public page' %></button>

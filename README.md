@@ -71,41 +71,59 @@ The bcrypt hash contains `$` characters. If your platform or shell expands `$`, 
 
 ## Competition settings (competition.json)
 
-Everything that names the competition lives in one file, [competition.json](competition.json). Edit it to reuse the site for another league. No code changes needed.
+One site can show several tournaments. Everything that names them lives in [competition.json](competition.json). Edit it to add a tournament or reuse the site for another league. No code changes needed.
 
 ```json
 {
-  "title": "Munster U16 Cup",
-  "tagline": "Fixtures, results & standings",
-  "badge": "U16",
-  "sourceName": "munsterrugby.sportlomo.com",
-  "sourceUrl": "https://munsterrugby.sportlomo.com/",
-  "defaultGroup": "g2",
-  "groups": [
-    { "key": "g1", "label": "Group 1", "url": "https://munsterrugby.sportlomo.com/league/221332/" },
-    { "key": "g2", "label": "Group 2", "url": "https://munsterrugby.sportlomo.com/league/221333/" }
-  ],
-  "showKnockout": true
+  "site": {
+    "title": "Munster Cup",
+    "tagline": "Fixtures, results & standings",
+    "badge": "MC",
+    "sourceName": "munsterrugby.sportlomo.com",
+    "sourceUrl": "https://munsterrugby.sportlomo.com/"
+  },
+  "defaultTournament": "u16",
+  "tournaments": [
+    {
+      "key": "u16",
+      "title": "Munster U16 Cup",
+      "label": "U16",
+      "defaultGroup": "g2",
+      "showKnockout": true,
+      "groups": [
+        { "key": "g1", "label": "Group 1", "url": "https://munsterrugby.sportlomo.com/league/221332/" },
+        { "key": "g2", "label": "Group 2", "url": "https://munsterrugby.sportlomo.com/league/221333/" }
+      ]
+    }
+  ]
 }
 ```
 
+To add a tournament, add another `{ ... }` block to the `tournaments` list (separate blocks with a comma), then restart or redeploy.
+
 | Setting | Meaning |
 | --- | --- |
-| `title` | Site name in the header and browser tab |
-| `tagline` | Small line under the title (optional) |
-| `badge` | Up to 4 characters shown in the red square (optional) |
-| `sourceName`, `sourceUrl` | Footer link to where the data comes from (optional) |
-| `groups` | One entry per group/league table. `key`: short id, lower-case letters and digits, unique, never change it once data exists. `label`: tab name. `url`: the SportLoMo league page |
-| `defaultGroup` | `key` of the tab opened first (optional, defaults to the first group) |
-| `showKnockout` | Whether the Knockout tab is shown before an admin has used the switch in the admin page |
+| `site.title`, `site.tagline`, `site.badge` | Site name, small line under it, and up to 4 characters in the red square |
+| `site.sourceName`, `site.sourceUrl` | Footer link to where the data comes from (optional) |
+| `defaultTournament` | `key` of the tournament the admin area opens first (optional, defaults to the first) |
+| `tournaments[].key` | Short id used in the address: `u16` gives `/u16`. Lower-case letters, digits, dashes. Unique. Never change it once data exists |
+| `tournaments[].title` | Full name, shown in the browser tab and tournament list |
+| `tournaments[].label` | Short name for the switcher in the header (optional, defaults to the title) |
+| `tournaments[].groups` | One entry per group/league table. `key`: short id, unique within the tournament, never change it once data exists. `label`: tab name. `url`: the SportLoMo league page |
+| `tournaments[].defaultGroup` | `key` of the group tab opened first (optional, defaults to the first group) |
+| `tournaments[].showKnockout` | Whether the Knockout tab is shown before an admin has used the switch in the admin page |
 
-Notes:
+How it behaves:
 
-- Any number of groups works, including one. Mistakes in the file (duplicate keys, missing url, unknown `defaultGroup`) stop the app at start-up with a message saying what to fix.
+- **One tournament:** the home page `/` shows it directly.
+- **Several tournaments:** `/` lists them, each has its own address (`/u16`, `/u14`), and the header gets a switcher.
+- Admin works per tournament (`/admin/u16`, `/admin/u14`) with the same switcher. "Fetch results now" fetches the tournament you are on; the weekly scheduled fetch covers all of them.
+- Each tournament has its own fixtures, standings, locks, knockout bracket and knockout on/off switch.
+- Any number of groups works, including one. Mistakes in the file (duplicate keys, missing url, unknown default) stop the app at start-up with a message saying what to fix.
 - The scraper understands SportLoMo league pages (`.../league/<id>/`). Other websites would need a new scraper.
 - The default knockout bracket uses the first two groups (1st v 4th, 2nd v 3rd across groups). With one group it is semi-finals from the top four. Admin can change every pairing.
-- Data is stored per group `key`. For a new competition use a fresh store: a different `DATA_DIR`, or another Supabase table (set `SUPABASE_TABLE` and create that table with `db/schema.sql`).
-- After editing the file, restart the app (or redeploy).
+- All tournaments are stored together in one record (one row of the Supabase table, or one `data.json`). Removing a tournament from the file hides it but keeps its data; adding it back restores it.
+- Older single-tournament files (with `title` and `groups` at the top level) still work.
 
 ## Storage
 
@@ -186,7 +204,7 @@ Score parsing: no results had been published when this was built, so the format 
 
 ```
 server.js              Express app, cron schedule, startup fetch
-competition.json       Competition name, groups and source URLs (edit this to reuse the site)
+competition.json       Site name and the list of tournaments with their groups (edit this to add one)
 src/config.js          Environment configuration
 src/competition.js     Loads and validates competition.json
 src/knockout.js        Knockout bracket: defaults and team resolution

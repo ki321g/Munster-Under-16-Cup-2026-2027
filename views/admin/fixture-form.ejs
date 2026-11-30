@@ -2,7 +2,7 @@
 <h2><%= title %></h2>
 <% errors.forEach(function (e) { %><p class="flash flash-error" role="alert"><%= e %></p><% }) %>
 
-<form method="post" action="<%= fixture.id ? '/admin/fixtures/' + fixture.id : '/admin/fixtures' %>" class="form">
+<form method="post" action="<%= fixture.id ? adminBase + '/fixtures/' + fixture.id : adminBase + '/fixtures' %>" class="form">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
   <% if (!fixture.id) { %>
@@ -56,7 +56,7 @@
   <p class="hint">Leave both scores blank for an unplayed fixture. Saving locks this fixture so the automatic fetch will not overwrite it.</p>
   <div class="actions">
     <button class="button" type="submit">Save</button>
-    <a class="button ghost" href="/admin">Cancel</a>
+    <a class="button ghost" href="<%= adminBase %>">Cancel</a>
   </div>
 </form>
 <%- include('../partials/foot') %>

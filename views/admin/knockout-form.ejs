@@ -2,7 +2,7 @@
 <h2>Edit <%= match.label %></h2>
 <% errors.forEach(function (e) { %><p class="flash flash-error" role="alert"><%= e %></p><% }) %>
 
-<form method="post" action="/admin/knockout/<%= match.id %>" class="form">
+<form method="post" action="<%= adminBase %>/knockout/<%= match.id %>" class="form">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
   <% [['home', 'Home'], ['away', 'Away']].forEach(function (side) { var key = side[0]; %>
@@ -56,7 +56,7 @@
   <p class="hint">Group places are filled in automatically once every game in that group has a result. Winners move on once this match has a score.</p>
   <div class="actions">
     <button class="button" type="submit">Save</button>
-    <a class="button ghost" href="/admin">Cancel</a>
+    <a class="button ghost" href="<%= adminBase %>">Cancel</a>
   </div>
 </form>
 <%- include('../partials/foot') %>

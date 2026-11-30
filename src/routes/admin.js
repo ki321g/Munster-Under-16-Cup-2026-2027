@@ -1,5 +1,10 @@
 'use strict';
 
+// Admin area.
+//   /admin/login, /admin/logout
+//   /admin                     -> redirects to the default tournament
+//   /admin/<tournament>/...    -> everything for one tournament (fixtures, standings, knockout, fetch)
+
 const crypto = require('crypto');
 const express = require('express');
 const config = require('../config');
@@ -23,10 +28,6 @@ router.use(sec.csrfVerify);
 
 function flash(req, type, text) {
   req.session.flash = { type, text };
-}
-
-function groupMeta(key) {
-  return config.groups.find((g) => g.key === key);
 }
 
 function notFound(res, what) {
@@ -60,11 +61,35 @@ router.post('/logout', (req, res) => {
 
 router.use(sec.requireAdmin);
 
+router.get('/', (req, res) => res.redirect(`/admin/${config.defaultTournament}`));
+
+// ---------- one tournament ----------
+
+const t = express.Router({ mergeParams: true });
+
+router.use('/:tkey', (req, res, next) => {
+  const tournament = config.tournamentByKey[req.params.tkey];
+  if (!tournament) return notFound(res, 'Tournament');
+  req.t = tournament;
+  req.base = `/admin/${tournament.key}`;
+  res.locals.adminBase = req.base;
+  res.locals.tournament = tournament;
+  res.locals.tournamentNav = config.tournaments.length < 2 ? [] : config.tournaments.map((x) => ({
+    label: x.label,
+    href: `/admin/${x.key}`,
+    active: x.key === tournament.key,
+  }));
+  next();
+}, t);
+
+const read = (req) => store.readTournament(req.t.key);
+const update = (req, fn) => store.updateTournament(req.t.key, fn);
+
 // ---------- dashboard ----------
 
-router.get('/', async (req, res) => {
-  const data = await store.read();
-  const groups = config.groups.map((g) => ({
+t.get('/', async (req, res) => {
+  const data = await read(req);
+  const groups = req.t.groups.map((g) => ({
     ...g,
     name: data.groups[g.key].name,
     standingsLocked: data.groups[g.key].standingsLocked,
@@ -72,9 +97,10 @@ router.get('/', async (req, res) => {
     fixtures: [...data.groups[g.key].fixtures].sort(h.byDateAsc),
   }));
   res.render('admin/dashboard', {
-    title: 'Admin',
+    title: `Admin - ${req.t.title}`,
+    defaultTab: req.t.defaultGroup,
     groups,
-    knockout: resolveKnockout(data, h.isResult),
+    knockout: resolveKnockout(req.t, data, h.isResult),
     showKnockout: data.settings.showKnockout,
     lastFetchAt: data.lastFetchAt,
     lastFetchAttemptAt: data.lastFetchAttemptAt,
@@ -82,18 +108,22 @@ router.get('/', async (req, res) => {
   });
 });
 
-router.post('/fetch', async (req, res) => {
+t.post('/fetch', async (req, res) => {
   try {
-    const result = await runFetch('admin');
+    const result = await runFetch('admin', [req.t.key]);
     if (result.ok) flash(req, 'ok', `Fetched. ${result.summary.join(' | ')}`);
     else flash(req, 'error', `Fetch problems: ${result.errors.join('; ')}${result.summary.length ? ' | ' + result.summary.join(' | ') : ''}`);
   } catch (err) {
     flash(req, 'error', `Fetch failed: ${err.message}`);
   }
-  res.redirect('/admin');
+  res.redirect(req.base);
 });
 
 // ---------- fixtures ----------
+
+function groupMeta(req, key) {
+  return req.t.groups.find((g) => g.key === key);
+}
 
 function readFixtureForm(body) {
   const errors = [];
@@ -135,33 +165,33 @@ function teamNames(data) {
   return [...names].sort();
 }
 
-function renderFixtureForm(res, data, opts) {
+function renderFixtureForm(req, res, data, opts) {
   res.status(opts.errors && opts.errors.length ? 400 : 200).render('admin/fixture-form', {
     title: opts.fixture.id ? 'Edit fixture' : 'Add fixture',
-    groups: config.groups,
+    groups: req.t.groups,
     teams: teamNames(data),
     errors: [],
     ...opts,
   });
 }
 
-router.get('/fixtures/new', async (req, res) => {
-  const groupKey = groupMeta(req.query.group) ? req.query.group : config.defaultGroup;
-  renderFixtureForm(res, await store.read(), {
+t.get('/fixtures/new', async (req, res) => {
+  const groupKey = groupMeta(req, req.query.group) ? req.query.group : req.t.defaultGroup;
+  renderFixtureForm(req, res, await read(req), {
     fixture: { date: '', time: '', home: '', away: '', homeScore: null, awayScore: null, venue: '', comment: '' },
     groupKey,
   });
 });
 
-router.post('/fixtures', async (req, res) => {
-  const groupKey = groupMeta(req.body.group) ? req.body.group : null;
+t.post('/fixtures', async (req, res) => {
+  const groupKey = groupMeta(req, req.body.group) ? req.body.group : null;
   const { values, errors } = readFixtureForm(req.body);
   if (!groupKey) errors.push('Choose a group.');
   if (errors.length) {
-    return renderFixtureForm(res, await store.read(), { fixture: values, groupKey: groupKey || config.defaultGroup, errors });
+    return renderFixtureForm(req, res, await read(req), { fixture: values, groupKey: groupKey || req.t.defaultGroup, errors });
   }
 
-  await store.update((data) => {
+  await update(req, (data) => {
     data.groups[groupKey].fixtures.push({
       id: `m-${crypto.randomBytes(6).toString('hex')}`,
       ...values,
@@ -174,26 +204,26 @@ router.post('/fixtures', async (req, res) => {
     });
   });
   flash(req, 'ok', `Added ${values.home} v ${values.away}.`);
-  res.redirect('/admin');
+  res.redirect(req.base);
 });
 
-router.get('/fixtures/:id/edit', async (req, res) => {
-  const data = await store.read();
+t.get('/fixtures/:id/edit', async (req, res) => {
+  const data = await read(req);
   const found = store.findFixture(data, req.params.id);
   if (!found) return notFound(res, 'Fixture');
-  renderFixtureForm(res, data, { fixture: found.fixture, groupKey: found.group.key });
+  renderFixtureForm(req, res, data, { fixture: found.fixture, groupKey: found.group.key });
 });
 
-router.post('/fixtures/:id', async (req, res) => {
+t.post('/fixtures/:id', async (req, res) => {
   const { values, errors } = readFixtureForm(req.body);
   if (errors.length) {
-    const data = await store.read();
+    const data = await read(req);
     const found = store.findFixture(data, req.params.id);
     if (!found) return notFound(res, 'Fixture');
-    return renderFixtureForm(res, data, { fixture: { ...values, id: found.fixture.id }, groupKey: found.group.key, errors });
+    return renderFixtureForm(req, res, data, { fixture: { ...values, id: found.fixture.id }, groupKey: found.group.key, errors });
   }
 
-  const saved = await store.update((data) => {
+  const saved = await update(req, (data) => {
     const found = store.findFixture(data, req.params.id);
     if (!found) return false;
     Object.assign(found.fixture, values, {
@@ -206,12 +236,12 @@ router.post('/fixtures/:id', async (req, res) => {
   });
   if (!saved) return notFound(res, 'Fixture');
   flash(req, 'ok', `Saved and locked ${values.home} v ${values.away}.`);
-  res.redirect('/admin');
+  res.redirect(req.base);
 });
 
 function fixtureAction(name, apply, message) {
-  router.post(`/fixtures/:id/${name}`, async (req, res) => {
-    const outcome = await store.update((data) => {
+  t.post(`/fixtures/:id/${name}`, async (req, res) => {
+    const outcome = await update(req, (data) => {
       const found = store.findFixture(data, req.params.id);
       if (!found) return { status: 'missing' };
       const label = `${found.fixture.home} v ${found.fixture.away}`;
@@ -221,7 +251,7 @@ function fixtureAction(name, apply, message) {
     if (outcome.status === 'missing') return notFound(res, 'Fixture');
     if (outcome.status === 'denied') flash(req, 'error', 'That action is not available for this fixture.');
     else flash(req, 'ok', `${message}: ${outcome.label}.`);
-    res.redirect('/admin');
+    res.redirect(req.base);
   });
 }
 
@@ -235,11 +265,11 @@ fixtureAction('delete', (f, g) => {
 
 // ---------- standings ----------
 
-router.param('group', (req, res, next, key) => {
-  req.groupMeta = groupMeta(key);
-  if (!req.groupMeta) return notFound(res, 'Group');
-  next();
-});
+function standingsGroup(req, res) {
+  const meta = groupMeta(req, req.params.group);
+  if (!meta) notFound(res, 'Group');
+  return meta;
+}
 
 function renderStandingsForm(res, meta, opts) {
   res.status(opts.errors.length ? 400 : 200).render('admin/standings-form', {
@@ -249,16 +279,20 @@ function renderStandingsForm(res, meta, opts) {
   });
 }
 
-router.get('/standings/:group', async (req, res) => {
-  const group = (await store.read()).groups[req.groupMeta.key];
-  renderStandingsForm(res, req.groupMeta, {
+t.get('/standings/:group', async (req, res) => {
+  const meta = standingsGroup(req, res);
+  if (!meta) return;
+  const group = (await read(req)).groups[meta.key];
+  renderStandingsForm(res, meta, {
     locked: group.standingsLocked,
     rows: [...group.standings].sort((a, b) => a.pos - b.pos),
     errors: [],
   });
 });
 
-router.post('/standings/:group', async (req, res) => {
+t.post('/standings/:group', async (req, res) => {
+  const meta = standingsGroup(req, res);
+  if (!meta) return;
   const col = (name) => [].concat(req.body[name] || []);
   const teams = col('team');
   const errors = [];
@@ -278,25 +312,27 @@ router.post('/standings/:group', async (req, res) => {
   });
 
   if (errors.length) {
-    const group = (await store.read()).groups[req.groupMeta.key];
-    return renderStandingsForm(res, req.groupMeta, { locked: group.standingsLocked, rows, errors });
+    const group = (await read(req)).groups[meta.key];
+    return renderStandingsForm(res, meta, { locked: group.standingsLocked, rows, errors });
   }
 
-  await store.update((data) => {
-    const group = data.groups[req.groupMeta.key];
+  await update(req, (data) => {
+    const group = data.groups[meta.key];
     group.standings = rows.sort((a, b) => a.pos - b.pos);
     group.standingsLocked = true;
   });
-  flash(req, 'ok', `${req.groupMeta.label} standings saved and locked.`);
-  res.redirect('/admin');
+  flash(req, 'ok', `${meta.label} standings saved and locked.`);
+  res.redirect(req.base);
 });
 
-router.post('/standings/:group/unlock', async (req, res) => {
-  await store.update((data) => {
-    data.groups[req.groupMeta.key].standingsLocked = false;
+t.post('/standings/:group/unlock', async (req, res) => {
+  const meta = standingsGroup(req, res);
+  if (!meta) return;
+  await update(req, (data) => {
+    data.groups[meta.key].standingsLocked = false;
   });
-  flash(req, 'ok', `${req.groupMeta.label} standings unlocked (next fetch will overwrite).`);
-  res.redirect('/admin');
+  flash(req, 'ok', `${meta.label} standings unlocked (next fetch will overwrite).`);
+  res.redirect(req.base);
 });
 
 // ---------- knockout stage ----------
@@ -345,49 +381,49 @@ function readKnockoutForm(body, options) {
   return { values, errors };
 }
 
-function renderKnockoutForm(res, data, match, errors) {
+function renderKnockoutForm(req, res, data, match, errors) {
   res.status(errors.length ? 400 : 200).render('admin/knockout-form', {
     title: `Edit ${match.label}`,
     match,
-    options: sourceOptions(data.knockout, match.id),
+    options: sourceOptions(req.t, data.knockout, match.id),
     teams: teamNames(data),
     errors,
   });
 }
 
-router.post('/settings/knockout', async (req, res) => {
+t.post('/settings/knockout', async (req, res) => {
   const show = req.body.show === 'on';
-  await store.update((data) => {
+  await update(req, (data) => {
     data.settings.showKnockout = show;
   });
   flash(req, 'ok', show ? 'Knockout section is now shown on the public page.' : 'Knockout section is now hidden from the public page.');
-  res.redirect('/admin');
+  res.redirect(req.base);
 });
 
-router.post('/knockout/reset', async (req, res) => {
-  await store.update((data) => {
-    data.knockout = defaultKnockout();
+t.post('/knockout/reset', async (req, res) => {
+  await update(req, (data) => {
+    data.knockout = defaultKnockout(req.t);
   });
   flash(req, 'ok', 'Knockout bracket reset to the default pairings.');
-  res.redirect('/admin');
+  res.redirect(req.base);
 });
 
-router.get('/knockout/:mid/edit', async (req, res) => {
-  const data = await store.read();
+t.get('/knockout/:mid/edit', async (req, res) => {
+  const data = await read(req);
   const match = findMatch(data.knockout, req.params.mid);
   if (!match) return notFound(res, 'Knockout match');
-  renderKnockoutForm(res, data, match, []);
+  renderKnockoutForm(req, res, data, match, []);
 });
 
-router.post('/knockout/:mid', async (req, res) => {
-  const data = await store.read();
+t.post('/knockout/:mid', async (req, res) => {
+  const data = await read(req);
   const match = findMatch(data.knockout, req.params.mid);
   if (!match) return notFound(res, 'Knockout match');
 
-  const { values, errors } = readKnockoutForm(req.body, sourceOptions(data.knockout, match.id));
-  if (errors.length) return renderKnockoutForm(res, data, { ...match, ...values }, errors);
+  const { values, errors } = readKnockoutForm(req.body, sourceOptions(req.t, data.knockout, match.id));
+  if (errors.length) return renderKnockoutForm(req, res, data, { ...match, ...values }, errors);
 
-  const saved = await store.update((fresh) => {
+  const saved = await update(req, (fresh) => {
     const target = findMatch(fresh.knockout, req.params.mid);
     if (!target) return false;
     Object.assign(target, values);
@@ -395,7 +431,7 @@ router.post('/knockout/:mid', async (req, res) => {
   });
   if (!saved) return notFound(res, 'Knockout match');
   flash(req, 'ok', `Saved ${match.label}.`);
-  res.redirect('/admin');
+  res.redirect(req.base);
 });
 
 module.exports = router;

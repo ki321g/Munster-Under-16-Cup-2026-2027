@@ -71,6 +71,10 @@ small { color: var(--muted); font-weight: normal; }
 .brand-title { font-weight: 700; font-size: 1.1rem; letter-spacing: -.01em; white-space: nowrap; }
 .brand-sub { font-size: .75rem; color: rgba(255, 255, 255, .7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-nav { display: flex; align-items: center; gap: 8px; flex: none; }
+.tournament-nav { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, .1); margin: 0 auto; min-width: 0; overflow-x: auto; }
+.tnav { padding: 6px 14px; border-radius: 7px; font-size: .88rem; font-weight: 600; color: rgba(255, 255, 255, .8); text-decoration: none; white-space: nowrap; }
+.tnav:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.tnav.active { background: #fff; color: var(--navy); }
 .nav-button {
   display: inline-block; font: inherit; font-size: .88rem; font-weight: 600; line-height: 1; cursor: pointer; text-decoration: none;
   padding: 9px 16px; border-radius: 8px; color: var(--navy); background: #fff; border: 1px solid #fff;
@@ -187,6 +191,18 @@ th { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: u
 .site-footer { border-top: 1px solid var(--line); background: var(--surface); padding: 18px 0 24px; color: var(--muted); font-size: .82rem; }
 .site-footer p { margin: 0; }
 
+/* ---------- tournament list (home page) ---------- */
+.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.t-card {
+  display: grid; gap: 6px; padding: 20px; border-radius: var(--radius); text-decoration: none; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--red); box-shadow: var(--shadow);
+}
+.t-card:hover { border-color: var(--accent); }
+.t-label { font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.t-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+.t-meta, .t-next { font-size: .88rem; color: var(--muted); }
+.t-go { margin-top: 8px; font-size: .9rem; font-weight: 600; color: var(--accent); }
+
 /* ---------- knockout bracket ---------- */
 .ko-note { margin: 0 0 20px; color: var(--muted); font-size: .9rem; max-width: 70ch; }
 .ko-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
@@ -298,6 +314,9 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   .wrap { padding: 0 12px; }
   main.wrap { padding-top: 16px; }
   .brand-sub { display: none; }
+  .header-row { flex-wrap: wrap; padding-bottom: 0; }
+  .tournament-nav { order: 3; width: 100%; margin: 0 0 8px; }
+  .tnav { flex: 1; text-align: center; padding: 6px 8px; }
   .brand-title { font-size: 1rem; }
   .brand { gap: 8px; }
   .nav-button { padding: 8px 10px; font-size: .82rem; }

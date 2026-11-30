@@ -19,7 +19,7 @@
             <% if (m.venue || m.comment || locals.admin) { %>
               <footer class="ko-foot">
                 <span><%= [m.venue, m.comment].filter(Boolean).join(' · ') %></span>
-                <% if (locals.admin) { %><a class="button small" href="/admin/knockout/<%= m.id %>/edit">Edit</a><% } %>
+                <% if (locals.admin) { %><a class="button small" href="<%= adminBase %>/knockout/<%= m.id %>/edit">Edit</a><% } %>
               </footer>
             <% } %>
           </article>

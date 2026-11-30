@@ -39,49 +39,76 @@ function mergeGroup(group, scraped) {
   return updated;
 }
 
-let running = null;
+const running = new Map();
 
-/** Fetch both groups and merge. Concurrent calls in this process share one run. */
-function runFetch(reason = 'manual') {
-  if (running) return running;
-  running = (async () => {
-    // Scrape first (slow, network), then merge inside one short locked update.
-    const scraped = {};
-    const errors = [];
-    for (const g of config.groups) {
-      try {
-        scraped[g.key] = await fetchLeaguePage(g.url, g.key);
-      } catch (err) {
-        errors.push(`${g.label}: ${err.message}`);
-      }
-    }
+/**
+ * Fetch and merge the given tournaments (all of them when no keys are passed).
+ * Concurrent calls for the same set in this process share one run.
+ */
+function runFetch(reason = 'manual', keys) {
+  const wanted = config.tournaments.filter((t) => !keys || !keys.length || keys.includes(t.key));
+  const jobKey = wanted.map((t) => t.key).join(',');
+  if (running.has(jobKey)) return running.get(jobKey);
 
-    const summary = await store.update((data) => {
-      const lines = [];
-      for (const g of config.groups) {
-        if (!scraped[g.key]) continue;
-        const updated = mergeGroup(data.groups[g.key], scraped[g.key]);
-        lines.push(`${g.label}: ${scraped[g.key].fixtures.length} fixtures (${updated} updated), ${scraped[g.key].standings.length} standings rows`);
-      }
+  const job = (async () => {
+    // Scrape first, all groups at once (slow, network), then merge inside one short locked update.
+    const scrapes = await Promise.all(
+      wanted.flatMap((t) => t.groups.map((g) => fetchLeaguePage(g.url, g.key).then(
+        (scraped) => ({ t, g, scraped }),
+        (err) => ({ t, g, error: err.message }),
+      ))),
+    );
+
+    const multi = config.tournaments.length > 1;
+    let summary = [];
+    let errors = [];
+
+    await store.update((doc) => {
+      summary = []; // reset: this function re-runs if the save has to be retried
+      errors = [];
       const now = new Date().toISOString();
-      data.lastFetchAttemptAt = now;
-      data.lastFetchError = errors.length ? errors.join('; ') : null;
-      if (errors.length < config.groups.length) data.lastFetchAt = now;
-      return lines;
+      for (const t of wanted) {
+        const data = doc.tournaments[t.key];
+        const failed = [];
+        let succeeded = 0;
+        for (const r of scrapes) {
+          if (r.t !== t) continue;
+          const name = multi ? `${t.label} ${r.g.label}` : r.g.label;
+          if (r.error) {
+            failed.push(`${name}: ${r.error}`);
+            continue;
+          }
+          const updated = mergeGroup(data.groups[r.g.key], r.scraped);
+          summary.push(`${name}: ${r.scraped.fixtures.length} fixtures (${updated} updated), ${r.scraped.standings.length} standings rows`);
+          succeeded++;
+        }
+        data.lastFetchAttemptAt = now;
+        data.lastFetchError = failed.length ? failed.join('; ') : null;
+        if (succeeded) data.lastFetchAt = now;
+        errors.push(...failed);
+      }
     });
 
     console.log(`[fetch:${reason}] ${summary.join(' | ') || 'nothing fetched'}${errors.length ? ' | ERRORS: ' + errors.join('; ') : ''}`);
     return { ok: errors.length === 0, summary, errors };
   })().finally(() => {
-    running = null;
+    running.delete(jobKey);
   });
-  return running;
+
+  running.set(jobKey, job);
+  return job;
 }
 
-async function isStale() {
-  const { lastFetchAt } = await store.read();
-  if (!lastFetchAt) return true;
-  return Date.now() - new Date(lastFetchAt).getTime() > config.staleAfterDays * 24 * 60 * 60 * 1000;
+/** Keys of tournaments whose last successful fetch is missing or older than the stale limit. */
+async function staleTournaments() {
+  const doc = await store.read();
+  const limit = config.staleAfterDays * 24 * 60 * 60 * 1000;
+  return config.tournaments
+    .filter((t) => {
+      const last = doc.tournaments[t.key].lastFetchAt;
+      return !last || Date.now() - new Date(last).getTime() > limit;
+    })
+    .map((t) => t.key);
 }
 
-module.exports = { runFetch, isStale, mergeGroup };
+module.exports = { runFetch, staleTournaments, mergeGroup };

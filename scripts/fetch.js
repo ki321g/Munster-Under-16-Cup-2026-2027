@@ -1,34 +1,37 @@
 'use strict';
 
-// Test the scraper:  npm run fetch            (dry run - prints what was parsed)
-//                    npm run fetch -- --save  (also merges into the data file)
+// Test the scraper:  npm run fetch            (dry run - prints what was parsed for every tournament)
+//                    npm run fetch -- --save  (also merges into the data store)
 
 const config = require('../src/config');
 const { fetchLeaguePage } = require('../src/scraper');
 
 async function dryRun() {
   let failed = false;
-  for (const g of config.groups) {
-    console.log(`\n=== ${g.label}  ${g.url}`);
-    try {
-      const { name, fixtures, standings } = await fetchLeaguePage(g.url, g.key);
-      const results = fixtures.filter((f) => f.homeScore !== null || f.inResults);
-      console.log(`Name: ${name}`);
-      console.log(`Fixtures: ${fixtures.length} (${results.length} with results)`);
-      console.table(fixtures.map((f) => ({
-        date: f.date,
-        time: f.time,
-        home: f.home,
-        score: f.homeScore !== null ? `${f.homeScore}-${f.awayScore}` : f.scoreText,
-        away: f.away,
-        venue: f.venue,
-        comment: f.comment,
-      })));
-      console.log('Standings:');
-      console.table(standings);
-    } catch (err) {
-      failed = true;
-      console.error(`FAILED: ${err.message}`);
+  for (const t of config.tournaments) {
+    console.log(`\n##### ${t.title} (${t.key})`);
+    for (const g of t.groups) {
+      console.log(`\n=== ${g.label}  ${g.url}`);
+      try {
+        const { name, fixtures, standings } = await fetchLeaguePage(g.url, g.key);
+        const results = fixtures.filter((f) => f.homeScore !== null || f.inResults);
+        console.log(`Name: ${name}`);
+        console.log(`Fixtures: ${fixtures.length} (${results.length} with results)`);
+        console.table(fixtures.map((f) => ({
+          date: f.date,
+          time: f.time,
+          home: f.home,
+          score: f.homeScore !== null ? `${f.homeScore}-${f.awayScore}` : f.scoreText,
+          away: f.away,
+          venue: f.venue,
+          comment: f.comment,
+        })));
+        console.log('Standings:');
+        console.table(standings);
+      } catch (err) {
+        failed = true;
+        console.error(`FAILED: ${err.message}`);
+      }
     }
   }
   process.exitCode = failed ? 1 : 0;

@@ -1,16 +1,25 @@
 {
-  "title": "Munster U16 Cup",
-  "tagline": "Fixtures, results & standings",
-  "badge": "U16",
+  "site": {
+    "title": "Munster Cup",
+    "tagline": "Fixtures, results & standings",
+    "badge": "MC",
+    "sourceName": "munsterrugby.sportlomo.com",
+    "sourceUrl": "https://munsterrugby.sportlomo.com/"
+  },
 
-  "sourceName": "munsterrugby.sportlomo.com",
-  "sourceUrl": "https://munsterrugby.sportlomo.com/",
+  "defaultTournament": "u16",
 
-  "defaultGroup": "g2",
-  "groups": [
-    { "key": "g1", "label": "Group 1", "url": "https://munsterrugby.sportlomo.com/league/221332/" },
-    { "key": "g2", "label": "Group 2", "url": "https://munsterrugby.sportlomo.com/league/221333/" }
-  ],
-
-  "showKnockout": true
+  "tournaments": [
+    {
+      "key": "u16",
+      "title": "Munster U16 Cup",
+      "label": "U16",
+      "defaultGroup": "g2",
+      "showKnockout": true,
+      "groups": [
+        { "key": "g1", "label": "Group 1", "url": "https://munsterrugby.sportlomo.com/league/221332/" },
+        { "key": "g2", "label": "Group 2", "url": "https://munsterrugby.sportlomo.com/league/221333/" }
+      ]
+    }
+  ]
 }

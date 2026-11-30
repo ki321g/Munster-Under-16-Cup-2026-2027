@@ -7,16 +7,17 @@
   document.documentElement.classList.add('js');
 
   var MAIN = 'groups';
+  var STORE_KEY = 'tab:' + location.pathname;
   var sets = {};
   var get = function (name) { return sets[name] || (sets[name] = { tabs: [], panels: [] }); };
   document.querySelectorAll('[data-tabset][data-tab]').forEach(function (t) { get(t.dataset.tabset).tabs.push(t); });
   document.querySelectorAll('[data-tabset][data-panel]').forEach(function (p) { get(p.dataset.tabset).panels.push(p); });
 
   var remembered = function () {
-    try { return sessionStorage.getItem('u16cup-group') || ''; } catch (e) { return ''; }
+    try { return sessionStorage.getItem(STORE_KEY) || ''; } catch (e) { return ''; }
   };
   var remember = function (key) {
-    try { sessionStorage.setItem('u16cup-group', key); } catch (e) { /* storage unavailable */ }
+    try { sessionStorage.setItem(STORE_KEY, key); } catch (e) { /* storage unavailable */ }
   };
 
   Object.keys(sets).forEach(function (name) {
