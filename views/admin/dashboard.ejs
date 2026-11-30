@@ -1,4 +1,4 @@
-<%- include('../partials/head', { tabs: groups }) %>
+<%- include('../partials/head', { tabs: groups.concat([{ key: 'ko', label: 'Knockout' }]) }) %>
 
 <section class="fetch-bar">
   <div class="fetch-info">
@@ -125,5 +125,20 @@
     </div>
   </section>
 <% }) %>
+
+<section class="admin-group" id="ko" data-tabset="groups" data-panel="ko">
+  <div class="group-head">
+    <div>
+      <p class="eyebrow">Knockout stage</p>
+      <h1>Quarter-finals, semi-finals &amp; final</h1>
+    </div>
+    <form method="post" action="/admin/knockout/reset" class="inline">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="button ghost" type="submit" data-confirm="Reset the whole knockout bracket to the default pairings? Scores, dates and venues entered here will be lost.">Reset bracket to default</button>
+    </form>
+  </div>
+  <p class="ko-note">Group places fill in automatically once every game in that group has a result. Edit a match to change who plays whom, set the date and venue, or enter the score. The automatic fetch never changes this section.</p>
+  <%- include('../partials/knockout', { rounds: knockout, admin: true }) %>
+</section>
 
 <%- include('../partials/foot') %>

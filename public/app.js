@@ -52,6 +52,10 @@
 
     if (name === MAIN) {
       show(location.hash.slice(1) || remembered());
+      // Links such as /#ko followed while already on the page only change the hash.
+      window.addEventListener('hashchange', function () {
+        if (location.hash.length > 1) remember(show(location.hash.slice(1)));
+      });
     } else {
       show(fallback);
     }

@@ -1,0 +1,30 @@
+<%# rounds: resolved knockout rounds. admin: show edit links. %>
+<div class="ko-grid">
+  <% rounds.forEach(function (round) { %>
+    <div class="ko-round">
+      <h2 class="ko-round-title"><%= round.name %></h2>
+      <div class="ko-matches">
+        <% round.matches.forEach(function (m) { %>
+          <article class="ko-match">
+            <header class="ko-match-head">
+              <span class="ko-label"><%= m.short %></span>
+              <span class="ko-when"><%= [m.date ? h.formatDate(m.date) : '', m.time].filter(Boolean).join(' · ') || 'Date TBC' %></span>
+            </header>
+            <% ['home', 'away'].forEach(function (which) { var s = m[which]; %>
+              <div class="ko-side<%= s.known ? '' : ' pending' %><%= m.winnerSide === which ? ' winner' : '' %>">
+                <span class="ko-team"><%= s.name %><% if (s.seed) { %> <small><%= s.seed %></small><% } %></span>
+                <span class="ko-score"><%= m.hasScore ? m[which + 'Score'] : '' %></span>
+              </div>
+            <% }) %>
+            <% if (m.venue || m.comment || locals.admin) { %>
+              <footer class="ko-foot">
+                <span><%= [m.venue, m.comment].filter(Boolean).join(' · ') %></span>
+                <% if (locals.admin) { %><a class="button small" href="/admin/knockout/<%= m.id %>/edit">Edit</a><% } %>
+              </footer>
+            <% } %>
+          </article>
+        <% }) %>
+      </div>
+    </div>
+  <% }) %>
+</div>

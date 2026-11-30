@@ -8,6 +8,7 @@ const h = require('../helpers');
 const sec = require('../security');
 const { runFetch } = require('../fetchJob');
 const { clean } = require('../scraper');
+const { defaultKnockout, resolveKnockout, sourceOptions, findMatch } = require('../knockout');
 
 const router = express.Router();
 
@@ -73,6 +74,7 @@ router.get('/', async (req, res) => {
   res.render('admin/dashboard', {
     title: 'Admin',
     groups,
+    knockout: resolveKnockout(data, h.isResult),
     lastFetchAt: data.lastFetchAt,
     lastFetchAttemptAt: data.lastFetchAttemptAt,
     lastFetchError: data.lastFetchError,
@@ -293,6 +295,96 @@ router.post('/standings/:group/unlock', async (req, res) => {
     data.groups[req.groupMeta.key].standingsLocked = false;
   });
   flash(req, 'ok', `${req.groupMeta.label} standings unlocked (next fetch will overwrite).`);
+  res.redirect('/admin');
+});
+
+// ---------- knockout stage ----------
+
+function readKnockoutForm(body, options) {
+  const errors = [];
+  const allowed = new Set(options.map((o) => o.value));
+  const text = (v, max) => clean(v).slice(0, max);
+  const score = (v, label) => {
+    const s = clean(v);
+    if (s === '') return null;
+    if (!/^\d{1,3}$/.test(s)) {
+      errors.push(`${label} score must be a whole number.`);
+      return null;
+    }
+    return Number(s);
+  };
+  const source = (v, label) => {
+    const s = clean(v);
+    if (!allowed.has(s)) {
+      errors.push(`${label}: choose where the team comes from.`);
+      return '';
+    }
+    return s;
+  };
+
+  const values = {
+    homeSource: source(body.homeSource, 'Home team'),
+    awaySource: source(body.awaySource, 'Away team'),
+    homeTeam: text(body.homeTeam, 80),
+    awayTeam: text(body.awayTeam, 80),
+    homeScore: score(body.homeScore, 'Home'),
+    awayScore: score(body.awayScore, 'Away'),
+    winner: ['home', 'away'].includes(body.winner) ? body.winner : '',
+    date: clean(body.date),
+    time: clean(body.time),
+    venue: text(body.venue, 120),
+    comment: text(body.comment, 200),
+  };
+
+  if (values.date && (!/^\d{4}-\d{2}-\d{2}$/.test(values.date) || isNaN(new Date(`${values.date}T00:00:00Z`)))) errors.push('Date is not valid.');
+  if (values.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.time)) errors.push('Time must be HH:MM.');
+  if ((values.homeScore === null) !== (values.awayScore === null)) errors.push('Enter both scores or neither.');
+  if (values.homeSource === 'team' && !values.homeTeam) errors.push('Home team: type the fixed team name.');
+  if (values.awaySource === 'team' && !values.awayTeam) errors.push('Away team: type the fixed team name.');
+  return { values, errors };
+}
+
+function renderKnockoutForm(res, data, match, errors) {
+  res.status(errors.length ? 400 : 200).render('admin/knockout-form', {
+    title: `Edit ${match.label}`,
+    match,
+    options: sourceOptions(data.knockout, match.id),
+    teams: teamNames(data),
+    errors,
+  });
+}
+
+router.post('/knockout/reset', async (req, res) => {
+  await store.update((data) => {
+    data.knockout = defaultKnockout();
+  });
+  flash(req, 'ok', 'Knockout bracket reset to the default pairings.');
+  res.redirect('/admin');
+});
+
+router.get('/knockout/:mid/edit', async (req, res) => {
+  const data = await store.read();
+  const match = findMatch(data.knockout, req.params.mid);
+  if (!match) return notFound(res, 'Knockout match');
+  renderKnockoutForm(res, data, match, []);
+});
+
+router.post('/knockout/:mid', async (req, res) => {
+  const data = await store.read();
+  const match = findMatch(data.knockout, req.params.mid);
+  if (!match) return notFound(res, 'Knockout match');
+
+  const { values, errors } = readKnockoutForm(req.body, sourceOptions(data.knockout, match.id));
+  if (errors.length) return renderKnockoutForm(res, data, { ...match, ...values }, errors);
+
+  const saved = await store.update((fresh) => {
+    const target = findMatch(fresh.knockout, req.params.mid);
+    if (!target) return false;
+    Object.assign(target, values);
+    return true;
+  });
+  if (!saved) return notFound(res, 'Knockout match');
+  flash(req, 'ok', `Saved ${match.label}.`);
   res.redirect('/admin');
 });
 

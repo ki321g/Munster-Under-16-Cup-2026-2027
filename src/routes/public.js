@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const { runFetch } = require('../fetchJob');
+const { resolveKnockout } = require('../knockout');
 const config = require('../config');
 const store = require('../store');
 const h = require('../helpers');
@@ -26,7 +27,12 @@ router.get('/', async (req, res) => {
       upcoming: h.groupByDate(visible.filter((f) => !h.isResult(f))),
     };
   });
-  res.render('index', { title: 'Munster U16 Cup', groups, lastFetchAt: data.lastFetchAt });
+  res.render('index', {
+    title: 'Munster U16 Cup',
+    groups,
+    knockout: resolveKnockout(data, h.isResult),
+    lastFetchAt: data.lastFetchAt,
+  });
 });
 
 router.get('/healthz', (req, res) => res.json({ ok: true }));

@@ -1,0 +1,62 @@
+<%- include('../partials/head') %>
+<h2>Edit <%= match.label %></h2>
+<% errors.forEach(function (e) { %><p class="flash flash-error" role="alert"><%= e %></p><% }) %>
+
+<form method="post" action="/admin/knockout/<%= match.id %>" class="form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+  <% [['home', 'Home'], ['away', 'Away']].forEach(function (side) { var key = side[0]; %>
+    <fieldset class="fieldset">
+      <legend><%= side[1] %> team</legend>
+      <div class="form-row">
+        <label>Team comes from
+          <select name="<%= key %>Source">
+            <% options.forEach(function (o) { %>
+              <option value="<%= o.value %>"<%= o.value === (match[key + 'Source'] || '') ? ' selected' : '' %>><%= o.label %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label>Score
+          <input type="number" name="<%= key %>Score" value="<%= match[key + 'Score'] === null || match[key + 'Score'] === undefined ? '' : match[key + 'Score'] %>" min="0" max="999" inputmode="numeric">
+        </label>
+      </div>
+      <label>Fixed team name <small>(only used when "Fixed team" is chosen above)</small>
+        <input type="text" name="<%= key %>Team" value="<%= match[key + 'Team'] %>" list="teams" maxlength="80">
+      </label>
+    </fieldset>
+  <% }) %>
+
+  <label>Winner
+    <select name="winner">
+      <option value=""<%= !match.winner ? ' selected' : '' %>>Decide from the score</option>
+      <option value="home"<%= match.winner === 'home' ? ' selected' : '' %>>Home team (e.g. draw settled by tiebreak)</option>
+      <option value="away"<%= match.winner === 'away' ? ' selected' : '' %>>Away team (e.g. draw settled by tiebreak)</option>
+    </select>
+  </label>
+
+  <div class="form-row">
+    <label>Date
+      <input type="date" name="date" value="<%= match.date %>">
+    </label>
+    <label>Time
+      <input type="time" name="time" value="<%= match.time %>">
+    </label>
+  </div>
+  <label>Venue
+    <input type="text" name="venue" value="<%= match.venue %>" maxlength="120">
+  </label>
+  <label>Comment
+    <input type="text" name="comment" value="<%= match.comment %>" maxlength="200">
+  </label>
+
+  <datalist id="teams">
+    <% teams.forEach(function (t) { %><option value="<%= t %>"></option><% }) %>
+  </datalist>
+
+  <p class="hint">Group places are filled in automatically once every game in that group has a result. Winners move on once this match has a score.</p>
+  <div class="actions">
+    <button class="button" type="submit">Save</button>
+    <a class="button ghost" href="/admin">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/foot') %>

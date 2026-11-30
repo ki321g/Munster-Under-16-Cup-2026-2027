@@ -11,6 +11,7 @@ Data is scraped (cheerio) from the server-rendered SportLoMo pages:
 
 - Public, mobile-friendly page: standings, results and upcoming fixtures per group.
 - Admin area (`/admin`): edit/add fixtures and scores, hide/restore fixtures, edit standings, "Fetch results now".
+- Knockout tab (quarter-finals, semi-finals, final). Default pairings are 1st v 4th and 2nd v 3rd across the two groups. Slots show placeholders such as "1st Group 1" and fill in automatically once every game in a group has a result; winners move on once a knockout match has a score. Admin can change who plays whom, dates, venues and scores, or reset the bracket. The automatic fetch never touches it.
 - Edited items are **locked** so the automatic fetch never overwrites them (unlock from the admin page to hand them back to the fetch).
 - Automatic fetch every Sunday 21:00 Europe/Dublin (node-cron), plus a fetch on startup if the last one is more than 8 days old.
 - Storage: Supabase (over its HTTPS API) when `SUPABASE_URL` is set, otherwise one JSON file (`DATA_DIR/data.json`).

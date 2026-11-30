@@ -12,19 +12,25 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
+const { defaultKnockout } = require('./knockout');
 
 function emptyData() {
   const groups = {};
   for (const g of config.groups) {
     groups[g.key] = { key: g.key, name: '', fixtures: [], standings: [], standingsLocked: false };
   }
-  return { version: 1, lastFetchAt: null, lastFetchAttemptAt: null, lastFetchError: null, groups };
+  return { version: 1, lastFetchAt: null, lastFetchAttemptAt: null, lastFetchError: null, groups, knockout: defaultKnockout() };
 }
 
 function normalise(stored) {
   const data = emptyData();
   if (!stored || typeof stored !== 'object') return data;
-  return { ...data, ...stored, groups: { ...data.groups, ...(stored.groups || {}) } };
+  return {
+    ...data,
+    ...stored,
+    groups: { ...data.groups, ...(stored.groups || {}) },
+    knockout: stored.knockout && Array.isArray(stored.knockout.rounds) ? stored.knockout : defaultKnockout(),
+  };
 }
 
 function findFixture(data, id) {
