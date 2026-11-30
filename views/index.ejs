@@ -44,12 +44,21 @@
 
       <section class="panel">
         <div class="subtabs" role="tablist" aria-label="<%= g.label %> matches">
-          <button type="button" class="subtab active" role="tab" data-tabset="matches-<%= g.key %>" data-tab="results">
+          <button type="button" class="subtab active" role="tab" data-tabset="matches-<%= g.key %>" data-tab="upcoming">
+            Fixtures <span class="pill"><%= g.totalCount - g.playedCount %></span>
+          </button>
+          <button type="button" class="subtab" role="tab" data-tabset="matches-<%= g.key %>" data-tab="results">
             Results <span class="pill"><%= g.playedCount %></span>
           </button>
-          <button type="button" class="subtab" role="tab" data-tabset="matches-<%= g.key %>" data-tab="upcoming">
-            Upcoming fixtures <span class="pill"><%= g.totalCount - g.playedCount %></span>
-          </button>
+        </div>
+
+        <div data-tabset="matches-<%= g.key %>" data-panel="upcoming">
+          <h3 class="noscript-title">Fixtures</h3>
+          <% if (g.upcoming.length) { %>
+            <%- include('partials/fixture-list', { blocks: g.upcoming }) %>
+          <% } else { %>
+            <p class="empty">No upcoming fixtures. All games have a result.</p>
+          <% } %>
         </div>
 
         <div data-tabset="matches-<%= g.key %>" data-panel="results">
@@ -58,15 +67,6 @@
             <%- include('partials/fixture-list', { blocks: g.results }) %>
           <% } else { %>
             <p class="empty">No results yet. Scores appear here once matches are played.</p>
-          <% } %>
-        </div>
-
-        <div data-tabset="matches-<%= g.key %>" data-panel="upcoming">
-          <h3 class="noscript-title">Upcoming fixtures</h3>
-          <% if (g.upcoming.length) { %>
-            <%- include('partials/fixture-list', { blocks: g.upcoming }) %>
-          <% } else { %>
-            <p class="empty">No upcoming fixtures.</p>
           <% } %>
         </div>
       </section>

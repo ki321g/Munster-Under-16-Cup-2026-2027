@@ -2,6 +2,8 @@
 
 // Temporary test results, for checking the site end to end.
 //
+//   npm run test-data -- add all same, but for EVERY group fixture, plus scores for the quarter-finals
+//                                 and one semi-final, so the knockout bracket can be seen filling in
 //   npm run test-data -- add     put made-up scores on the first 6 fixtures of each group
 //                                 and build matching standings (all marked and locked)
 //   npm run test-data -- clear   remove every test mark, unlock, and re-fetch real data
@@ -17,6 +19,9 @@ const { runFetch } = require('../src/fetchJob');
 
 const SCORES = [[24, 17], [12, 12], [31, 7], [10, 15], [22, 19], [5, 28]];
 const LABEL = 'TEST DATA';
+const scoreFor = (i) => SCORES[i] || [((i * 7 + 10) % 31) + 3, ((i * 11 + 5) % 29) + 3];
+// Knockout test scores: all quarter-finals (one a draw settled by tiebreak) and the first semi-final.
+const KNOCKOUT = { qf1: [21, 14], qf2: [10, 17], qf3: [28, 25], qf4: [12, 12, 'away'], sf1: [19, 16] };
 
 function buildStandings(group) {
   const table = new Map(group.standings.map((r) => [r.team, { team: r.team, played: 0, won: 0, drawn: 0, lost: 0, points: 0 }]));
@@ -38,7 +43,7 @@ function buildStandings(group) {
     .map((r, i) => ({ pos: i + 1, ...r }));
 }
 
-async function add() {
+async function add(everything) {
   const summary = await store.update((data) => {
     const lines = [];
     for (const g of config.groups) {
@@ -46,11 +51,11 @@ async function add() {
       const targets = [...group.fixtures]
         .filter((f) => !f.hidden && !f.manual && (!f.locked || f.testData))
         .sort(h.byDateAsc)
-        .slice(0, SCORES.length);
+        .slice(0, everything ? undefined : SCORES.length);
       targets.forEach((f, i) => {
         if (!f.testData) f.testOriginalComment = f.comment || '';
-        f.homeScore = SCORES[i][0];
-        f.awayScore = SCORES[i][1];
+        f.homeScore = scoreFor(i)[0];
+        f.awayScore = scoreFor(i)[1];
         f.scoreText = '';
         f.inResults = true;
         f.comment = LABEL;
@@ -63,6 +68,23 @@ async function add() {
         group.standingsTest = true;
       }
       lines.push(`${g.label}: ${targets.length} fixtures given test scores, standings rebuilt`);
+    }
+    if (everything) {
+      let n = 0;
+      for (const round of data.knockout.rounds) {
+        for (const m of round.matches) {
+          const t = KNOCKOUT[m.id];
+          if (!t) continue;
+          if (!m.testData) m.testOriginal = { homeScore: m.homeScore, awayScore: m.awayScore, winner: m.winner, comment: m.comment };
+          m.homeScore = t[0];
+          m.awayScore = t[1];
+          m.winner = t[2] || '';
+          m.comment = LABEL;
+          m.testData = true;
+          n++;
+        }
+      }
+      lines.push(`Knockout: ${n} matches given test scores`);
     }
     return lines;
   });
@@ -93,6 +115,17 @@ async function clear() {
       }
       lines.push(`${g.label}: ${n} test fixtures cleared and unlocked`);
     }
+    let k = 0;
+    for (const round of data.knockout.rounds) {
+      for (const m of round.matches) {
+        if (!m.testData) continue;
+        Object.assign(m, m.testOriginal || { homeScore: null, awayScore: null, winner: '', comment: '' });
+        delete m.testData;
+        delete m.testOriginal;
+        k++;
+      }
+    }
+    lines.push(`Knockout: ${k} test matches cleared`);
     return lines;
   });
   summary.forEach((l) => console.log(l));
@@ -110,17 +143,18 @@ async function status() {
     const group = data.groups[g.key];
     const test = group.fixtures.filter((f) => f.testData);
     console.log(`${g.label}: ${test.length} test fixtures, standings ${group.standingsTest ? 'TEST' : 'real'}`);
-    test.sort(h.byDateAsc).forEach((f) => console.log(`  ${f.date}  ${f.home} ${f.homeScore}-${f.awayScore} ${f.away}`));
   }
+  const ko = data.knockout.rounds.flatMap((r) => r.matches).filter((m) => m.testData);
+  console.log(`Knockout: ${ko.length} test matches${ko.length ? ' (' + ko.map((m) => m.short).join(', ') + ')' : ''}`);
 }
 
 const actions = { add, clear, status };
 const action = actions[process.argv[2]];
 if (!action) {
-  console.error('Usage: npm run test-data -- add | clear | status');
+  console.error('Usage: npm run test-data -- add [all] | clear | status');
   process.exit(1);
 }
-action()
+action(process.argv[3] === 'all')
   .catch((err) => {
     console.error(`FAILED: ${err.message}`);
     process.exitCode = 1;
