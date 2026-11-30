@@ -51,7 +51,17 @@ app.use((req, res, next) => {
   res.locals.isAdmin = Boolean(req.session && req.session.admin);
   res.locals.csrfToken = (req.session && req.session.csrf) || ''; // for the header log-out form
   res.locals.flash = null;
-  res.locals.site = config.site;
+  res.locals.site = config.site; // replaced below once the store has been read
+  next();
+});
+
+// Every page shows the site name and the tournament menu, both kept in the store,
+// so it is read once per request here and reused by the routes (req.doc).
+const NO_STORE = new Set(['/healthz', '/cron/fetch']);
+app.use(async (req, res, next) => {
+  if (NO_STORE.has(req.path)) return next();
+  req.doc = await store.read();
+  res.locals.site = req.doc.site;
   next();
 });
 

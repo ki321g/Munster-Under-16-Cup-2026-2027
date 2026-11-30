@@ -103,6 +103,7 @@ small { color: var(--muted); font-weight: normal; }
 .t-admin-row:first-child { border-top: 0; }
 .t-admin-name { font-weight: 700; }
 .t-admin-meta { font-size: .84rem; color: var(--muted); }
+.section-gap { margin-top: 32px; }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .check input { width: auto; }
 .group-rows { display: grid; gap: 8px; }

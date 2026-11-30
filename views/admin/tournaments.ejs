@@ -45,4 +45,24 @@
 
 <p class="hint">This list is stored with the fixtures and results, so updating the site's code does not change it. The file competition.json only supplies the starting list for a brand-new, empty site.</p>
 
+<h2 class="section-gap">Site name</h2>
+<form method="post" action="/admin/site" class="form wide">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-row">
+    <label>Site title
+      <input type="text" name="title" value="<%= site.title %>" maxlength="40" required>
+    </label>
+    <label>Badge (1 to 4 characters)
+      <input type="text" name="badge" value="<%= site.badge %>" maxlength="4">
+    </label>
+  </div>
+  <label>Line under the title
+    <input type="text" name="tagline" value="<%= site.tagline %>" maxlength="60">
+  </label>
+  <p class="hint">Shown in the header on every page and in the browser tab. The badge is the red square beside the title and the tab icon.</p>
+  <div class="actions">
+    <button class="button" type="submit">Save site name</button>
+  </div>
+</form>
+
 <%- include('../partials/foot') %>

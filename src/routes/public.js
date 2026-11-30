@@ -69,12 +69,13 @@ router.get('/cron/fetch', async (req, res) => {
   }
 });
 
-// Browser tab icon, drawn from the site badge in competition.json.
+// Browser tab icon, drawn from the site badge.
 const XML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
 router.get('/favicon.svg', (req, res) => {
-  const badge = config.site.badge.replace(/[&<>"']/g, (c) => XML_ESCAPES[c]);
-  const size = [0, 40, 30, 24, 19][config.site.badge.length] || 19;
-  res.set('Cache-Control', 'public, max-age=86400');
+  const text = req.doc.site.badge;
+  const badge = text.replace(/[&<>"']/g, (c) => XML_ESCAPES[c]);
+  const size = [0, 40, 30, 24, 19][text.length] || 19;
+  res.set('Cache-Control', 'public, max-age=3600');
   res.type('image/svg+xml').send(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
     + '<rect width="64" height="64" rx="14" fill="#c8102e"/>'
@@ -84,8 +85,8 @@ router.get('/favicon.svg', (req, res) => {
 });
 
 // Home: with one tournament show it directly; with several show a list to choose from.
-router.get('/', async (req, res) => {
-  const doc = await store.read();
+router.get('/', (req, res) => {
+  const doc = req.doc;
   const list = doc.catalog.tournaments;
   if (list.length === 1) return renderTournament(res, doc, list[0]);
   const cards = list.map((t) => {
@@ -107,12 +108,12 @@ router.get('/', async (req, res) => {
       toPlay: toPlay.length,
     };
   });
-  res.render('home', { title: config.site.title, tournamentNav: tournamentNav(doc, ''), cards });
+  res.render('home', { title: doc.site.title, tournamentNav: tournamentNav(doc, ''), cards });
 });
 
 // One tournament: /u16, /u14 ...
 router.get('/:tkey', async (req, res, next) => {
-  const doc = await store.read();
+  const doc = req.doc;
   const t = store.findTournament(doc, req.params.tkey);
   if (!t) return next(); // not a tournament: falls through to the 404 page
   renderTournament(res, doc, t);

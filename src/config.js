@@ -68,9 +68,9 @@ module.exports = {
   trustProxy: process.env.TRUST_PROXY !== undefined && process.env.TRUST_PROXY !== ''
     ? (isNaN(Number(process.env.TRUST_PROXY)) ? process.env.TRUST_PROXY : Number(process.env.TRUST_PROXY))
     : (isProd ? 1 : false),
-  cronSchedule: '0 21 * * 0', // Sundays 21:00
+  cronSchedule: '0 21 * * *', // every night at 21:00
   cronTimezone: 'Europe/Dublin',
-  staleAfterDays: 8,
+  staleAfterDays: 2, // fetch on start-up when the last successful fetch is older than this
   // Site name etc. come from competition.json in the project root (see src/competition.js).
   site: competition.site,
   // Starting tournament list, used only while the data store has none. The live list is in the

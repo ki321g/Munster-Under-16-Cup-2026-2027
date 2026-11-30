@@ -13,7 +13,7 @@ Data is scraped (cheerio) from the server-rendered SportLoMo pages:
 - Admin area (`/admin`): edit/add fixtures and scores, hide/restore fixtures, edit standings, "Fetch results now".
 - Knockout tab (quarter-finals, semi-finals, final). Default pairings are 1st v 4th and 2nd v 3rd across the two groups. Slots show placeholders such as "1st Group 1" and fill in automatically once every game in a group has a result; winners move on once a knockout match has a score. Admin can change who plays whom, dates, venues and scores, reset the bracket, and switch the whole Knockout tab on or off for visitors. The automatic fetch never touches it.
 - Edited items are **locked** so the automatic fetch never overwrites them (unlock from the admin page to hand them back to the fetch).
-- Automatic fetch every Sunday 21:00 Europe/Dublin (node-cron), plus a fetch on startup if the last one is more than 8 days old.
+- Automatic fetch every night at 21:00 Europe/Dublin (node-cron), plus a fetch on startup if the last one is more than 2 days old.
 - Storage: Supabase (over its HTTPS API) when `SUPABASE_URL` is set, otherwise one JSON file (`DATA_DIR/data.json`).
 - Security: bcrypt-hashed admin password, signed HTTP-only session cookie, CSRF token on every form, login rate limiting (10 failed attempts / 15 min / IP), helmet headers with a strict CSP.
 
@@ -123,7 +123,7 @@ How it behaves:
 
 - **One tournament:** the home page `/` shows it directly.
 - **Several tournaments:** `/` lists them, each has its own address (`/u16`, `/u14`), and the header gets a drop-down menu.
-- Admin works per tournament (`/admin/u16`, `/admin/u14`) with the same menu. "Fetch results now" fetches the tournament you are on; the weekly scheduled fetch covers all of them.
+- Admin works per tournament (`/admin/u16`, `/admin/u14`) with the same menu. "Fetch results now" fetches the tournament you are on; the nightly scheduled fetch covers all of them.
 - Each tournament has its own fixtures, standings, locks, knockout bracket and knockout on/off switch.
 - Any number of groups works, including one. Mistakes in the file (duplicate keys, missing url, unknown default) stop the app at start-up with a message saying what to fix.
 - The scraper understands SportLoMo league pages (`.../league/<id>/`). Other websites would need a new scraper.
@@ -183,7 +183,7 @@ docker run -d --name u16cup -p 3000:3000 \
 
 ### What the host must provide
 
-- One always-on Node 20.12+ process or container (not serverless functions: the app needs a long-running process for the weekly cron and a writable disk).
+- One always-on Node 20.12+ process or container (not serverless functions: the app needs a long-running process for the nightly cron and a writable disk).
 - Storage: either Supabase (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`) or a persistent disk/volume for `DATA_DIR`.
 - HTTPS, with the proxy sending `X-Forwarded-Proto`.
 - Environment variables / secrets.
@@ -192,8 +192,8 @@ docker run -d --name u16cup -p 3000:3000 \
 Notes:
 
 - With the JSON file backend run **one instance only**. With the Supabase backend several instances are safe for data, but each always-on instance runs its own cron fetch.
-- The Sunday 21:00 fetch only fires if the process is running at that time. Hosts that put idle apps to sleep, or run the app as short-lived serverless functions, will not run it. There the only automatic refresh is the startup check (last fetch older than 8 days), plus the admin "Fetch results now" button.
-- **Scheduled fetch without an always-on process:** set `CRON_SECRET` and have the host scheduler (or any external scheduler) call `GET /cron/fetch` with the header `Authorization: Bearer <CRON_SECRET>` once a week. It runs the same fetch as the admin button and returns JSON. Scheduler timetables are usually in UTC: Sunday 21:00 Irish time is 21:00 UTC in winter and 20:00 UTC in summer. Without `CRON_SECRET` the endpoint answers 404.
+- The nightly 21:00 fetch only fires if the process is running at that time. Hosts that put idle apps to sleep, or run the app as short-lived serverless functions, will not run it. There the only automatic refresh is the startup check (last fetch older than 2 days), plus the admin "Fetch results now" button.
+- **Scheduled fetch without an always-on process:** set `CRON_SECRET` and have the host scheduler (or any external scheduler) call `GET /cron/fetch` with the header `Authorization: Bearer <CRON_SECRET>` once a day (`vercel.json` asks for `0 21 * * *`). It runs the same fetch as the admin button and returns JSON. Scheduler timetables are usually in UTC: 21:00 UTC is 21:00 Irish time in winter and 22:00 in summer. Without `CRON_SECRET` the endpoint answers 404.
 - On serverless hosts the login rate limit is counted per instance, so it is weaker than on a single always-on process.
 - Back up `DATA_DIR/data.json` (or the `u16cup_state` table) if admin edits matter to you.
 - Hosting choice: use a hosting option approved by your organisation's IT team.

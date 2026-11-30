@@ -73,11 +73,27 @@ function setNav(req, res, activeKey) {
   }));
 }
 
-// Every admin page shows the tournament menu, so the store is read once per request and reused.
-router.use(async (req, res, next) => {
-  req.doc = await store.read();
+// Every admin page shows the tournament menu (req.doc was read once for this request in server.js).
+router.use((req, res, next) => {
   setNav(req, res, '');
   next();
+});
+
+// ---------- site name ----------
+
+router.post('/site', async (req, res) => {
+  const title = clean(req.body.title).slice(0, 40);
+  const tagline = clean(req.body.tagline).slice(0, 60);
+  const badge = clean(req.body.badge).replace(/\s/g, '').slice(0, 4);
+  if (!title) {
+    flash(req, 'error', 'Site title is required.');
+    return res.redirect('/admin/tournaments');
+  }
+  await store.update((doc) => {
+    doc.site = { ...doc.site, title, tagline, badge: badge || title.slice(0, 2).toUpperCase() };
+  });
+  flash(req, 'ok', 'Site name saved. The browser tab icon can take up to an hour to follow a new badge.');
+  res.redirect('/admin/tournaments');
 });
 
 router.get('/', (req, res) => res.redirect(`/admin/${req.doc.catalog.defaultTournament}`));

@@ -15,7 +15,8 @@ const config = require('./config');
 const { defaultKnockout } = require('./knockout');
 const { readCatalog } = require('./tournaments');
 
-// Document shape: { version: 2, catalog, tournaments: { <tournamentKey>: tournamentData } }
+// Document shape: { version: 2, site, catalog, tournaments: { <tournamentKey>: tournamentData } }
+// site:            { title, tagline, badge, ... } shown in the header; editable in the admin area.
 // catalog:         { defaultTournament, tournaments: [{ key, title, label, defaultGroup, showKnockout, groups }] }
 //                  the list of tournaments shown on the site, managed from the admin area.
 //                  Seeded from competition.json while none is stored.
@@ -46,6 +47,19 @@ function normaliseTournament(t, stored) {
   };
 }
 
+/**
+ * Site name, tagline and badge: editable in the admin area and kept in the store.
+ * competition.json supplies the values until an admin saves their own.
+ */
+function readSite(stored) {
+  const site = { ...config.site };
+  const s = stored && typeof stored === 'object' ? stored : {};
+  if (typeof s.title === 'string' && s.title.trim()) site.title = s.title.trim().slice(0, 40);
+  if (typeof s.tagline === 'string') site.tagline = s.tagline.trim().slice(0, 60);
+  if (typeof s.badge === 'string' && s.badge.trim()) site.badge = s.badge.trim().slice(0, 4);
+  return site;
+}
+
 function emptyData() {
   return normalise(null);
 }
@@ -68,7 +82,7 @@ function normalise(stored) {
   for (const key of Object.keys(saved)) {
     if (!tournaments[key]) tournaments[key] = saved[key];
   }
-  return { version: 2, catalog, tournaments };
+  return { version: 2, site: readSite(source.site), catalog, tournaments };
 }
 
 /** Definition of one tournament from the stored list, or null. */

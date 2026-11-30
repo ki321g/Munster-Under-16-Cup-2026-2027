@@ -8,7 +8,7 @@
       <span class="sep">·</span> Last attempt: <%= h.formatDateTime(lastFetchAttemptAt) %>
     </p>
     <% if (lastFetchError) { %><p class="error-text">Last error: <%= lastFetchError %></p><% } %>
-    <p class="hint">Automatic fetch runs every Sunday at 21:00 (Europe/Dublin). Locked items are never overwritten.</p>
+    <p class="hint">Automatic fetch runs every night at about 21:00. Locked items are never overwritten.</p>
   </div>
   <form method="post" action="<%= adminBase %>/fetch">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
