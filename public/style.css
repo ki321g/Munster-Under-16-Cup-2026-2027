@@ -187,7 +187,8 @@ th { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: u
 .standings th:first-child, .standings td:first-child { padding-left: 16px; width: 48px; }
 .standings th:last-child, .standings td:last-child { padding-right: 18px; }
 .standings tbody tr:hover { background: var(--surface-2); }
-.standings .team-name { font-weight: 600; }
+/* Long single words ("Crosshaven/Cork") may break, so the table never grows wider than the screen. */
+.standings .team-name { font-weight: 600; overflow-wrap: anywhere; }
 .standings .pts { font-weight: 800; }
 .pos {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px;
@@ -376,5 +377,17 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   th, td { padding: 9px 5px; }
   .standings th:first-child, .standings td:first-child { padding-left: 10px; width: 38px; }
   .standings th:last-child, .standings td:last-child { padding-right: 12px; }
+  /* Phones: tighter standings so every column, Pts included, stays on screen. */
+  .standings { font-size: .9rem; }
+  .standings th, .standings td { padding: 9px 4px; }
+  .standings th { font-size: .66rem; letter-spacing: .02em; }
+  .standings th:first-child, .standings td:first-child { padding-left: 10px; width: 34px; }
+  .standings .pos { min-width: 22px; }
+}
+@media (max-width: 380px) {
+  .standings { font-size: .84rem; }
+  .standings th, .standings td { padding: 8px 3px; }
+  .standings th:first-child, .standings td:first-child { padding-left: 8px; width: 30px; }
+  .standings th:last-child, .standings td:last-child { padding-right: 10px; }
   .form-row { grid-template-columns: 1fr 1fr; }
 }
