@@ -1,0 +1,129 @@
+<%- include('../partials/head', { tabs: groups }) %>
+
+<section class="fetch-bar">
+  <div class="fetch-info">
+    <p class="eyebrow">Admin</p>
+    <p class="fetch-status">
+      Last successful fetch: <strong><%= h.formatDateTime(lastFetchAt) %></strong>
+      <span class="sep">·</span> Last attempt: <%= h.formatDateTime(lastFetchAttemptAt) %>
+    </p>
+    <% if (lastFetchError) { %><p class="error-text">Last error: <%= lastFetchError %></p><% } %>
+    <p class="hint">Automatic fetch runs every Sunday at 21:00 (Europe/Dublin). Locked items are never overwritten.</p>
+  </div>
+  <form method="post" action="/admin/fetch">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="button" type="submit">Fetch results now</button>
+  </form>
+</section>
+
+<% groups.forEach(function (g) {
+     var played = g.fixtures.filter(h.isResult).length;
+     var locked = g.fixtures.filter(function (f) { return f.locked; }).length;
+     var hidden = g.fixtures.filter(function (f) { return f.hidden; }).length; %>
+  <section class="admin-group" id="<%= g.key %>" data-tabset="groups" data-panel="<%= g.key %>">
+    <div class="group-head">
+      <div>
+        <p class="eyebrow"><%= g.label %></p>
+        <h1><%= g.name || g.label %></h1>
+      </div>
+      <div class="group-side">
+        <a class="official-link" href="<%= g.url %>" target="_blank" rel="noopener noreferrer">Official <%= g.label %> page <span aria-hidden="true">&#8599;</span></a>
+        <dl class="stats">
+          <div><dt>Fixtures</dt><dd><%= g.fixtures.length %></dd></div>
+          <div><dt>Played</dt><dd><%= played %></dd></div>
+          <div><dt>Locked</dt><dd><%= locked %></dd></div>
+          <div><dt>Hidden</dt><dd><%= hidden %></dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="group-grid admin-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Standings <% if (g.standingsLocked) { %><span class="badge badge-locked">locked</span><% } %></h2>
+          <div class="actions">
+            <% if (g.standingsLocked) { %>
+              <form method="post" action="/admin/standings/<%= g.key %>/unlock" class="inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="button small ghost" type="submit">Unlock</button>
+              </form>
+            <% } %>
+            <a class="button small" href="/admin/standings/<%= g.key %>">Edit</a>
+          </div>
+        </div>
+        <% if (g.standings.length) { %>
+          <div class="table-scroll">
+            <table class="standings">
+              <thead>
+                <tr><th>#</th><th class="left">Team</th><th>Pld</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr>
+              </thead>
+              <tbody>
+                <% g.standings.forEach(function (r) { %>
+                  <tr>
+                    <td><span class="pos"><%= r.pos %></span></td><td class="left team-name"><%= r.team %></td>
+                    <td><%= r.played %></td><td><%= r.won %></td><td><%= r.drawn %></td><td><%= r.lost %></td>
+                    <td class="pts"><%= r.points %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="empty">No standings yet.</p>
+        <% } %>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Fixtures <span class="pill"><%= g.fixtures.length %></span></h2>
+          <a class="button small" href="/admin/fixtures/new?group=<%= g.key %>">+ Add fixture</a>
+        </div>
+        <% if (!g.fixtures.length) { %>
+          <p class="empty">No fixtures yet. Use "Fetch results now".</p>
+        <% } %>
+        <% h.groupByDate(g.fixtures).forEach(function (block) { %>
+          <div class="match-day">
+            <div class="match-day-head">
+              <span><%= h.formatDate(block.date) %></span>
+              <span class="count"><%= block.fixtures.length %> <%= block.fixtures.length === 1 ? 'match' : 'matches' %></span>
+            </div>
+            <ul class="fixture-list">
+              <% block.fixtures.forEach(function (f) { %>
+                <li class="admin-fixture<%= f.hidden ? ' is-hidden' : '' %>">
+                  <div class="af-main">
+                    <div class="af-teams"><%= f.home %> <span class="v">v</span> <%= f.away %></div>
+                    <div class="af-meta">
+                      <%= [f.time, f.venue, f.comment].filter(Boolean).join(' · ') %>
+                      <% if (f.manual) { %><span class="badge">manual</span><% } %>
+                      <% if (f.locked) { %><span class="badge badge-locked">locked</span><% } %>
+                      <% if (f.hidden) { %><span class="badge badge-hidden">hidden</span><% } %>
+                    </div>
+                  </div>
+                  <% if (h.hasScore(f)) { %>
+                    <span class="mid score"><%= f.homeScore %><span class="dash">&ndash;</span><%= f.awayScore %></span>
+                  <% } else { %>
+                    <span class="mid time"><%= f.scoreText || 'No score' %></span>
+                  <% } %>
+                  <div class="actions">
+                    <a class="button small" href="/admin/fixtures/<%= f.id %>/edit">Edit</a>
+                    <% var acts = [f.hidden ? ['restore', 'Restore'] : ['hide', 'Hide']];
+                       if (f.locked && !f.manual) acts.push(['unlock', 'Unlock']);
+                       if (f.manual) acts.push(['delete', 'Delete']);
+                       acts.forEach(function (a) { %>
+                      <form method="post" action="/admin/fixtures/<%= f.id %>/<%= a[0] %>" class="inline">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button class="button small ghost" type="submit"<% if (a[0] === 'delete') { %> data-confirm="Delete this fixture permanently?"<% } %>><%= a[1] %></button>
+                      </form>
+                    <% }) %>
+                  </div>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+        <% }) %>
+      </section>
+    </div>
+  </section>
+<% }) %>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,79 @@
+<%- include('partials/head', { tabs: groups }) %>
+
+<% groups.forEach(function (g) { %>
+  <section class="group" id="<%= g.key %>" data-tabset="groups" data-panel="<%= g.key %>">
+    <div class="group-head">
+      <div>
+        <p class="eyebrow"><%= g.label %></p>
+        <h1><%= g.name || g.label %></h1>
+      </div>
+      <div class="group-side">
+        <a class="official-link" href="<%= g.url %>" target="_blank" rel="noopener noreferrer">Official <%= g.label %> page <span aria-hidden="true">&#8599;</span></a>
+        <dl class="stats">
+          <div><dt>Teams</dt><dd><%= g.standings.length %></dd></div>
+          <div><dt>Played</dt><dd><%= g.playedCount %><span class="of">/<%= g.totalCount %></span></dd></div>
+          <div><dt>To play</dt><dd><%= g.totalCount - g.playedCount %></dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="group-grid">
+      <section class="panel">
+        <h2 class="panel-title">Standings</h2>
+        <% if (g.standings.length) { %>
+          <div class="table-scroll">
+            <table class="standings">
+              <thead>
+                <tr><th>#</th><th class="left">Team</th><th>Pld</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr>
+              </thead>
+              <tbody>
+                <% g.standings.forEach(function (r) { %>
+                  <tr>
+                    <td><span class="pos"><%= r.pos %></span></td><td class="left team-name"><%= r.team %></td>
+                    <td><%= r.played %></td><td><%= r.won %></td><td><%= r.drawn %></td><td><%= r.lost %></td>
+                    <td class="pts"><%= r.points %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="empty">No standings yet.</p>
+        <% } %>
+      </section>
+
+      <section class="panel">
+        <div class="subtabs" role="tablist" aria-label="<%= g.label %> matches">
+          <button type="button" class="subtab active" role="tab" data-tabset="matches-<%= g.key %>" data-tab="results">
+            Results <span class="pill"><%= g.playedCount %></span>
+          </button>
+          <button type="button" class="subtab" role="tab" data-tabset="matches-<%= g.key %>" data-tab="upcoming">
+            Upcoming fixtures <span class="pill"><%= g.totalCount - g.playedCount %></span>
+          </button>
+        </div>
+
+        <div data-tabset="matches-<%= g.key %>" data-panel="results">
+          <h3 class="noscript-title">Results</h3>
+          <% if (g.results.length) { %>
+            <%- include('partials/fixture-list', { blocks: g.results }) %>
+          <% } else { %>
+            <p class="empty">No results yet. Scores appear here once matches are played.</p>
+          <% } %>
+        </div>
+
+        <div data-tabset="matches-<%= g.key %>" data-panel="upcoming">
+          <h3 class="noscript-title">Upcoming fixtures</h3>
+          <% if (g.upcoming.length) { %>
+            <%- include('partials/fixture-list', { blocks: g.upcoming }) %>
+          <% } else { %>
+            <p class="empty">No upcoming fixtures.</p>
+          <% } %>
+        </div>
+      </section>
+    </div>
+  </section>
+<% }) %>
+
+<p class="updated">Last updated from source: <%= h.formatDateTime(lastFetchAt) %></p>
+
+<%- include('partials/foot') %>

@@ -1,0 +1,26 @@
+{
+  "name": "munster-u16-cup",
+  "version": "1.0.0",
+  "description": "Fixtures, results and standings for the Munster U16 Cup (Groups 1 and 2)",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "fetch": "node scripts/fetch.js",
+    "hash-password": "node scripts/hash-password.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cheerio": "^1.2.0",
+    "cookie-session": "^2.1.1",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "node-cron": "^4.6.0"
+  }
+}

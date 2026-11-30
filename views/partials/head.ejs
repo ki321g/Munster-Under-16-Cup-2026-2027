@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1f3a">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="topbar">
+    <div class="wrap header-row">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">U16</span>
+        <span class="brand-text">
+          <span class="brand-title">Munster U16 Cup</span>
+          <span class="brand-sub">Fixtures, results &amp; standings</span>
+        </span>
+      </a>
+      <nav class="header-nav" aria-label="Account">
+        <% if (isAdmin) { %>
+          <a class="nav-button" href="/admin">Admin</a>
+          <form method="post" action="/admin/logout" class="inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="nav-button nav-button-quiet" type="submit">Log out</button>
+          </form>
+        <% } else { %>
+          <a class="nav-button" href="/admin/login">Log in</a>
+        <% } %>
+      </nav>
+    </div>
+  </div>
+  <% if (locals.tabs) { %>
+    <div class="tabbar">
+      <div class="wrap tabs" role="tablist" aria-label="Groups">
+        <% tabs.forEach(function (t) { %>
+          <a class="tab<%= t.key === defaultGroup ? ' active' : '' %>" role="tab" href="#<%= t.key %>" data-tabset="groups" data-tab="<%= t.key %>"><%= t.label %></a>
+        <% }) %>
+      </div>
+    </div>
+  <% } %>
+</header>
+<main class="wrap">
+<% if (flash) { %>
+  <p class="flash flash-<%= flash.type %>" role="status"><%= flash.text %></p>
+<% } %>

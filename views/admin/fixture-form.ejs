@@ -1,0 +1,62 @@
+<%- include('../partials/head') %>
+<h2><%= title %></h2>
+<% errors.forEach(function (e) { %><p class="flash flash-error" role="alert"><%= e %></p><% }) %>
+
+<form method="post" action="<%= fixture.id ? '/admin/fixtures/' + fixture.id : '/admin/fixtures' %>" class="form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+  <% if (!fixture.id) { %>
+    <label>Group
+      <select name="group">
+        <% groups.forEach(function (g) { %>
+          <option value="<%= g.key %>"<%= g.key === groupKey ? ' selected' : '' %>><%= g.label %></option>
+        <% }) %>
+      </select>
+    </label>
+  <% } %>
+
+  <div class="form-row">
+    <label>Date
+      <input type="date" name="date" value="<%= fixture.date %>" required>
+    </label>
+    <label>Time
+      <input type="time" name="time" value="<%= fixture.time %>">
+    </label>
+  </div>
+
+  <div class="form-row">
+    <label>Home team
+      <input type="text" name="home" value="<%= fixture.home %>" list="teams" maxlength="80" required>
+    </label>
+    <label>Home score
+      <input type="number" name="homeScore" value="<%= fixture.homeScore === null || fixture.homeScore === undefined ? '' : fixture.homeScore %>" min="0" max="999" inputmode="numeric">
+    </label>
+  </div>
+
+  <div class="form-row">
+    <label>Away team
+      <input type="text" name="away" value="<%= fixture.away %>" list="teams" maxlength="80" required>
+    </label>
+    <label>Away score
+      <input type="number" name="awayScore" value="<%= fixture.awayScore === null || fixture.awayScore === undefined ? '' : fixture.awayScore %>" min="0" max="999" inputmode="numeric">
+    </label>
+  </div>
+
+  <label>Venue
+    <input type="text" name="venue" value="<%= fixture.venue %>" maxlength="120">
+  </label>
+  <label>Comment
+    <input type="text" name="comment" value="<%= fixture.comment %>" maxlength="200">
+  </label>
+
+  <datalist id="teams">
+    <% teams.forEach(function (t) { %><option value="<%= t %>"></option><% }) %>
+  </datalist>
+
+  <p class="hint">Leave both scores blank for an unplayed fixture. Saving locks this fixture so the automatic fetch will not overwrite it.</p>
+  <div class="actions">
+    <button class="button" type="submit">Save</button>
+    <a class="button ghost" href="/admin">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/foot') %>
